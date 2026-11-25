@@ -20,6 +20,7 @@ Panel {
   // The actual Bluetooth sequencing lives in bin/dhms-bluetooth-device;
   // this map only keeps the panel responsive while BlueZ catches up.
   property var pendingActions: ({})
+  property string pendingPowerAction: ""
 
   readonly property var adapter: Bluetooth.defaultAdapter
 
@@ -56,8 +57,7 @@ Panel {
   readonly property var discoveredDevices: deviceGroups.discovered || []
 
   readonly property string icon: {
-    if (!adapter) return ""
-    if (!adapter.enabled) return "󰂲"
+    if (!adapter || !adapter.enabled) return "󰂲"
     if (connectedDevices.length > 0) return "󰂱"
     return "󰂯"
   }
@@ -73,10 +73,11 @@ Panel {
     "Wrangling codecs",
     "Polishing packets"
   ]
-  readonly property bool rotatingPhrases: adapter && adapter.enabled
+  readonly property bool rotatingPhrases: !pendingPowerAction && adapter && adapter.enabled
   readonly property string heroStatusText: {
-    if (!adapter) return "No adapter"
-    if (!adapter.enabled) return "Turned Off"
+    if (pendingPowerAction === "on") return "Turning On"
+    if (pendingPowerAction === "off") return "Turning Off"
+    if (!adapter || !adapter.enabled) return "Turned Off"
     return activePhrases[phraseIndex % activePhrases.length]
   }
 
@@ -101,7 +102,11 @@ Panel {
   // sits above the device sections so the adapter can be toggled by keyboard
   // even when it is off and no device rows exist.
   readonly property bool headerHasCursor: cursorActive && focusSection === "header"
-  readonly property string toggleHint: root.adapter && root.adapter.enabled ? "Turn Bluetooth off" : "Turn Bluetooth on"
+  readonly property string toggleHint: {
+    if (pendingPowerAction === "on") return "Turning Bluetooth on…"
+    if (pendingPowerAction === "off") return "Turning Bluetooth off…"
+    return root.adapter && root.adapter.enabled ? "Turn Bluetooth off" : "Turn Bluetooth on"
+  }
 
   readonly property color hoverFill: bar
     ? Style.hoverFillFor(bar.foreground, Colors.accent)
@@ -497,7 +502,6 @@ Panel {
     if (selectedIndex < 0) selectedIndex = 0
   }
 
-  visible: adapter !== null
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -562,6 +566,7 @@ Panel {
     function onDiscoveringChanged() {
       if (!root.adapter.discovering) root.owesDiscoveryStop = false
     }
+    function onEnabledChanged() { root.clearPowerPendingIfSettled() }
   }
 
   // A destroyed instance cannot wait for BlueZ confirmations, so it hands any
@@ -583,6 +588,15 @@ Panel {
     repeat: false
     onTriggered: root.pendingActions = ({})
   }
+
+  Timer {
+    id: powerPendingTimeout
+    interval: 12000
+    repeat: false
+    onTriggered: root.pendingPowerAction = ""
+  }
+
+  onAdapterChanged: root.clearPowerPendingIfSettled()
 
   Timer {
     id: audioSwitchTimer
@@ -630,11 +644,20 @@ Panel {
   // Powered still follows the block, so the switch and icon read it as before.
   //
   // Asking for a direction rather than a toggle: the helper runs detached and the
-  // switch only moves once BlueZ catches up, so a second click inside that window
-  // would re-read the old state and undo the first.
+  // switch only moves once BlueZ catches up, so pendingPowerAction holds the
+  // requested direction — giving the switch a visible state and swallowing
+  // clicks — until the adapter confirms it or the timeout gives up.
+  function clearPowerPendingIfSettled() {
+    if (pendingPowerAction === "on" && adapter && adapter.enabled) pendingPowerAction = ""
+    else if (pendingPowerAction === "off" && (!adapter || !adapter.enabled)) pendingPowerAction = ""
+  }
+
   function toggleBluetooth() {
-    if (!adapter) return
-    Quickshell.execDetached(["dhms-bluetooth-power", adapter.enabled ? "off" : "on"])
+    if (pendingPowerAction !== "") return
+    var direction = adapter && adapter.enabled ? "off" : "on"
+    pendingPowerAction = direction
+    powerPendingTimeout.restart()
+    Quickshell.execDetached(["dhms-bluetooth-power", direction])
   }
 
   IpcHandler {
@@ -711,8 +734,10 @@ Panel {
           // header's only cursor target.
           ToggleSwitch {
             id: powerSwitch
-            visible: !!root.adapter
-            checked: !!root.adapter && root.adapter.enabled
+            checked: root.pendingPowerAction !== ""
+              ? root.pendingPowerAction === "on"
+              : (!!root.adapter && root.adapter.enabled)
+            busy: root.pendingPowerAction !== ""
             hasCursor: root.headerHasCursor
             foreground: root.bar.foreground
             anchors.right: parent.right
@@ -864,8 +889,9 @@ Panel {
 
         Text {
           visible: root.connectedDevices.length === 0 && root.scrollRows.length === 0
-          text: !root.adapter ? "No Bluetooth adapter"
-              : !root.adapter.enabled ? "Turn Bluetooth on to scan"
+          text: root.pendingPowerAction === "on" ? "Turning Bluetooth on…"
+              : root.pendingPowerAction === "off" ? "Turning Bluetooth off…"
+              : !root.adapter || !root.adapter.enabled ? "Turn Bluetooth on to scan"
               : "Scanning for devices…"
           color: Qt.darker(root.bar.foreground, 1.5)
           font.family: root.bar.fontFamily
