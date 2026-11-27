@@ -18,8 +18,22 @@ function isAudioSource(node) {
     || mediaClass.indexOf("Source") !== -1
 }
 
-function listSnapshot(list) {
-  return list && list.slice ? list.slice() : []
+// Repeater rows must not retain PipeWire QObjects: a node can be destroyed
+// while Qt is building its delegate. Primitive identifiers remain safe across
+// graph teardown; the UI resolves them against the current node list.
+function nodeRow(node) {
+  if (!node || node.id === undefined || node.id === null) return null
+  return { id: node.id, name: String(node.name || "") }
+}
+
+function rowSnapshot(list) {
+  var rows = []
+  var values = list && list.length ? list : []
+  for (var i = 0; i < values.length; i++) {
+    var row = nodeRow(values[i])
+    if (row) rows.push(row)
+  }
+  return rows
 }
 
 function outputVolumeName(volume, muted) {
@@ -237,7 +251,8 @@ if (typeof module !== "undefined") {
   module.exports = {
     isPlaybackStream: isPlaybackStream,
     isAudioSource: isAudioSource,
-    listSnapshot: listSnapshot,
+    nodeRow: nodeRow,
+    rowSnapshot: rowSnapshot,
     outputVolumeName: outputVolumeName,
     parseSinkAvailability: parseSinkAvailability,
     friendlyDeviceLabel: friendlyDeviceLabel,

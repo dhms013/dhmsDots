@@ -9,7 +9,7 @@ function parseLocationFile(raw) {
 
     var latitude = parseFloat(data.latitude)
     var longitude = parseFloat(data.longitude)
-    var hasCoordinates = !isNaN(latitude) && !isNaN(longitude)
+    var hasCoordinates = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
     return {
       name: typeof data.name === "string" ? data.name.replace(/^\s+|\s+$/g, "") : "",
       latitude: hasCoordinates ? latitude : null,
@@ -26,7 +26,7 @@ function parseLocationFile(raw) {
 function wttrLocationQuery(location, latitude, longitude) {
   var lat = parseFloat(String(latitude))
   var lon = parseFloat(String(longitude))
-  if (!isNaN(lat) && !isNaN(lon)) return lat + "," + lon
+  if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return lat + "," + lon
 
   var name = String(location || "").replace(/^\s+|\s+$/g, "")
   return name === "" ? "" : encodeURIComponent(name)
@@ -86,9 +86,15 @@ function celsiusToFahrenheit(value) {
   return isNaN(n) ? "" : (n * 9 / 5) + 32
 }
 
-function formatTemp(value, useImperial) {
+function displayNumber(format) {
+  return typeof format === "function" ? format : function(value, decimals) {
+    return decimals === undefined ? String(value) : Number(value).toFixed(decimals)
+  }
+}
+
+function formatTemp(value, useImperial, format) {
   if (value === undefined || value === null || value === "") return ""
-  return value + "°" + (useImperial ? "F" : "C")
+  return displayNumber(format)(value) + "°" + (useImperial ? "F" : "C")
 }
 
 function normalizedUnit(value) {
@@ -206,13 +212,13 @@ function buildForecastDays(report, dailyForecastReport, todayString) {
   return days.length > 0 ? days : wttrNextForecastDays(report, todayString)
 }
 
-function bareTempForDay(day, kind, useImperial) {
+function bareTempForDay(day, kind, useImperial, format) {
   if (!day) return ""
   var v = useImperial
     ? (kind === "max" ? day.maxtempF : day.mintempF)
     : (kind === "max" ? day.maxtempC : day.mintempC)
   if (v === undefined || v === null || v === "") return ""
-  return v + "°"
+  return displayNumber(format)(v) + "°"
 }
 
 function dayIcon(day) {

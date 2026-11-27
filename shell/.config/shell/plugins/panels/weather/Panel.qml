@@ -181,7 +181,7 @@ Panel {
       + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
       + "&forecast_days=4"
       + "&timezone=auto"
-    dailyForecastProc.command = ["curl", "-fsS", "--max-time", "5", url]
+    dailyForecastProc.command = ["curl", "-fsS", "--max-time", "5", "-A", "dhms-shell", url]
     dailyForecastProc.running = true
   }
 
@@ -302,7 +302,14 @@ Panel {
   }
 
   function formatTemp(value) {
-    return Model.formatTemp(value, useImperial)
+    return Model.formatTemp(value, useImperial, formatLocalizedNumber)
+  }
+
+  function formatLocalizedNumber(value, decimals) {
+    var raw = String(value)
+    var fraction = raw.indexOf(".") === -1 ? "" : raw.slice(raw.indexOf(".") + 1)
+    var precision = decimals === undefined ? fraction.length : decimals
+    return Qt.locale().toString(Number(value), "f", precision)
   }
 
   function dayName(dateString) {
@@ -311,7 +318,7 @@ Panel {
 
   // Bare degree value (no unit letter), used in the forecast row.
   function bareTempForDay(day, kind) {
-    return Model.bareTempForDay(day, kind, useImperial)
+    return Model.bareTempForDay(day, kind, useImperial, formatLocalizedNumber)
   }
 
   // Representative icon for a forecast day: the hourly entry nearest noon.

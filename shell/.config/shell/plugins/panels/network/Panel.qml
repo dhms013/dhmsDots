@@ -34,7 +34,7 @@ Panel {
     property int internetPingPacketLoss: 0
     readonly property int pingHistoryWindow: 24
     readonly property int pingAverageWindow: 5
-    readonly property bool hasInternetPing: internetPingSamples.length > 0
+    readonly property bool hasInternetPing: Model.internetPingReadable(internetPingSamples, connectivity)
     // Every stat row stays mounted whether or not there is data behind it, so a
     // sample arriving late never reflows the grid. This says whether the numbers
     // are real yet or the row should read "--".
@@ -46,6 +46,7 @@ Panel {
     readonly property var networkDevices: Networking.devices ? Networking.devices.values : []
     readonly property var wifiDevice: findDevice(DeviceType.Wifi)
     readonly property var wifiNetworkObjects: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
+    readonly property string wifiStateKey: Model.wifiStateKey(wifiNetworkObjects)
     readonly property var connectedWifiNetwork: findConnectedWifiNetwork()
     property var wifiNetworks: []
     property bool scanning: false
@@ -166,10 +167,107 @@ Panel {
         if (connectedWifiNetwork)
             return "wifi";
 
+        if (wifiDevice && wifiDevice.connected)
+            return "wifi";
+
         return "disconnected";
     }
-    readonly property int signalStrength: connectedWifiNetwork ? Math.round((connectedWifiNetwork.signalStrength || 0) * 100) : -1
-    readonly property string icon: Model.connectionIcon(kind, signalStrength)
+    readonly property int signalStrength: kind === "wifi"
+        ? Model.connectedSignalStrength(connectedWifiNetwork ? connectedWifiNetwork.signalStrength : 0, activeApSignal)
+        : -1
+    property int activeApSignal: -1
+    readonly property bool needsActiveApSignal: kind === "wifi"
+        && !!info.iface && !(connectedWifiNetwork && connectedWifiNetwork.signalStrength > 0)
+    property int activeApSignalGeneration: 0
+    property int activeApSignalRequest: -1
+    onKindChanged: {
+        if (kind !== "wifi") resetActiveApSignal()
+        Qt.callLater(checkConnectivity)
+    }
+
+    readonly property bool connectivityChecksEnabled: networkManagerAvailable
+        && Networking.canCheckConnectivity && Networking.connectivityCheckEnabled
+    readonly property string connectivity: Model.connectivityState(kind, Networking.connectivity, {
+        Portal: NetworkConnectivity.Portal,
+        Limited: NetworkConnectivity.Limited,
+        Full: NetworkConnectivity.Full,
+        None: NetworkConnectivity.None
+    }, connectivityChecksEnabled, limitedSettled)
+    readonly property bool nativeLimited: Networking.connectivity === NetworkConnectivity.Limited
+    property bool limitedSettled: false
+    onNativeLimitedChanged: if (!nativeLimited) limitedSettled = false
+    readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity)
+
+    Timer {
+        interval: 3000
+        running: root.nativeLimited
+        onTriggered: root.limitedSettled = true
+    }
+
+    Timer {
+        id: connectivityPoll
+        interval: 10000
+        repeat: true
+        running: root.opened && root.restricted && root.connectivityChecksEnabled
+        onTriggered: root.checkConnectivity()
+    }
+
+    Timer {
+        id: activeApSignalPoll
+        interval: 5000
+        running: root.needsActiveApSignal
+        onTriggered: root.pollActiveApSignal()
+    }
+
+    Process {
+        id: activeApSignalProc
+        command: ["nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list",
+            "ifname", root.info.iface || "", "--rescan", "no"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: root.finishActiveApSignal(text)
+        }
+        onExited: if (root.needsActiveApSignal) activeApSignalPoll.restart()
+    }
+
+    readonly property bool restricted: connectivity === "portal" || connectivity === "limited"
+    readonly property bool hasCaptivePortal: connectivity === "portal"
+
+    function checkConnectivity() {
+        if (connectivityChecksEnabled && kind !== "disconnected") Networking.checkConnectivity()
+    }
+
+    function openCaptivePortal() {
+        if (!hasCaptivePortal) return
+        Quickshell.execDetached(["xdg-open", Model.captivePortalUrl])
+        close()
+    }
+
+    function resetActiveApSignal() {
+        activeApSignal = -1
+        activeApSignalGeneration++
+    }
+
+    function pollActiveApSignal() {
+        if (activeApSignalProc.running) return
+        activeApSignalRequest = activeApSignalGeneration
+        activeApSignalProc.running = true
+    }
+
+    function finishActiveApSignal(raw) {
+        if (activeApSignalRequest !== activeApSignalGeneration) {
+            if (needsActiveApSignal) activeApSignalPoll.restart()
+            return
+        }
+        activeApSignal = Model.parseActiveApSignal(raw)
+    }
+
+    onConnectivityChecksEnabledChanged: Qt.callLater(checkConnectivity)
+    onWifiStateKeyChanged: Qt.callLater(syncWifiNetworks)
+    onRestrictedChanged: {
+        connectionPhraseSwap.stop()
+        heroMeta.opacity = 1.0
+    }
 
     // Centralized close so callers can't forget to drop the passphrase prompt.
     function close() {
@@ -388,6 +486,7 @@ Panel {
     }
 
     function refresh(scanWifi) {
+        checkConnectivity()
         if (scanWifi === undefined)
             scanWifi = false;
 
@@ -537,7 +636,23 @@ Panel {
                 nets.push(row);
 
         }
-        wifiNetworks = Model.sortWifiRows(nets);
+        nets = Model.sortWifiRows(nets, passwordSsid !== "" ? wifiNetworks : null)
+        if (JSON.stringify(nets) === JSON.stringify(wifiNetworks)) {
+            wifiStationAvailable = !!wifiDevice
+            scanning = false
+            return
+        }
+        var selectedSsid = selectedIndex >= 0 && selectedIndex < wifiNetworks.length
+            ? wifiNetworks[selectedIndex].ssid : null
+        wifiNetworks = nets
+        if (selectedSsid !== null) {
+            for (var j = 0; j < wifiNetworks.length; j++) {
+                if (wifiNetworks[j].ssid === selectedSsid) {
+                    selectedIndex = j
+                    break
+                }
+            }
+        }
         wifiStationAvailable = !!wifiDevice;
         scanning = false;
     }
@@ -1031,7 +1146,7 @@ Panel {
         id: connectionPhraseTimer
 
         interval: 2800
-        running: root.opened && (root.info.type === "ethernet" || (root.info.type === "wifi" && root.canDisconnect))
+        running: root.opened && !root.restricted && (root.info.type === "ethernet" || (root.info.type === "wifi" && root.canDisconnect))
         repeat: true
         onTriggered: connectionPhraseSwap.restart()
     }
@@ -1388,6 +1503,8 @@ Panel {
 
                             width: parent.width
                             text: {
+                                if (root.hasCaptivePortal) return "SIGN IN REQUIRED"
+                                if (root.connectivity === "limited") return "LIMITED CONNECTIVITY"
                                 if (root.info.type === "wifi") {
                                     if (root.canDisconnect)
                                         return root.connectionPhrase.toUpperCase();
@@ -1416,6 +1533,20 @@ Panel {
 
                     }
 
+                }
+
+                Button {
+                    visible: root.hasCaptivePortal
+                    width: parent.width
+                    text: "Open captive portal sign-in"
+                    iconText: "󰏌"
+                    foreground: root.bar.urgent
+                    accent: root.bar.urgent
+                    fontFamily: root.bar.fontFamily
+                    verticalPadding: Style.space(10)
+                    bordered: true
+                    active: true
+                    onClicked: root.openCaptivePortal()
                 }
 
                 // Connection details: transfer metrics first, then IP/Gateway.
