@@ -1,0 +1,54 @@
+# herdr config
+
+`config.toml` is the only tracked herdr source here. Herdr itself writes the
+registry, logs, sockets, and session state into this directory at runtime. The
+shipped settings mirror the old tmux layout so keybinds carry over.
+
+## Contents
+
+| Path | Role |
+| --- | --- |
+| `config.toml` | tracked settings: theme, terminal cwd, toast delivery, keys, UI |
+| `plugins.json` | runtime registry of enabled plugins (ignored) |
+| `.plugins.lock` | plugin-manager lock (ignored) |
+| `release-notes.json` | herdr's cached release notes (ignored) |
+| `session.json`, `sessions/`, `session-snapshots/` | live workspace/tab/pane state (ignored) |
+| `herdr-client.log`, `herdr-server.log` | runtime logs (ignored) |
+| `herdr-client.sock`, `herdr.sock` | runtime sockets (ignored) |
+| [`plugins/`](plugins/README.md) | local plugin sources and plugin config state |
+
+`config.toml` uses `ctrl+space` as prefix, `theme.name = "terminal"` with
+`panel_bg = "reset"`, `terminal.new_cwd = "follow"`, and sets
+`ui.toast.delivery = "off"` in favour of the plugin in
+[`plugins/agent-toasts/`](plugins/agent-toasts/README.md). Sessions map to
+workspaces, windows to tabs, panes to panes.
+
+## Live config
+
+`packages/scripts/dotfiles.sh` stows `herdr` with the other packages:
+`herdr/.config/herdr/...` → `~/.config/herdr/...`. Because the whole directory
+is a stow link, files herdr creates at runtime land back in this working tree;
+they are excluded through `.git/info/exclude` (machine-local), not the repo
+`.gitignore`. Do not commit or hand-edit them.
+
+## Integration
+
+- [`bin/dhms-terminal-open`](../../../bin/dhms-terminal-open) asks `herdr pane current`
+  for the focused pane's cwd before opening a foot window.
+- `bin/dhms-theme-live` sends `SIGWINCH` to herdr on theme preview so the TUI
+  repaints against the new terminal palette.
+- The agent-toasts plugin sends precise completion notices through
+  `dhms-notification-send`; sound stays independent of toast delivery.
+
+## Generated state
+
+| Artifact | Written by | Note |
+| --- | --- | --- |
+| `plugins.json` | herdr plugin manager | carries absolute `manifest_path`/`plugin_root` for this machine |
+| `session*.json`, `sessions/`, `session-snapshots/` | herdr | live layout and snapshots, not portable |
+| `*.log`, `*.sock`, `.plugins.lock` | herdr | logs, sockets, lock; never edit |
+
+## Conventions
+
+- Match the house writing style used in `shell/.config/shell/README.md`: same heading order, tables, code fences, relative links, terse plain language.
+- No new stack: reuse existing Bash scripts and `dhms-*` helpers in `bin/`; do not introduce another language, runtime, or dependency there (or elsewhere in the repo) without explicit permission. See `AGENTS.md` and `bin/dhms commands --check`.
