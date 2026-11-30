@@ -1,0 +1,85 @@
+#!/bin/bash
+
+# dhms:summary=Open a tray item's own context menu at the pointer
+# dhms:group=system
+# dhms:args=<item-id>
+
+# Quickshell can display D-Bus tray menus, but Wine items often provide no menu
+# model. Ask the StatusNotifierItem itself to draw its context menu instead.
+
+set -euo pipefail
+
+want=${1:?item id required}
+lookups=$(mktemp -d)
+trap 'rm -rf "$lookups"' EXIT
+
+items=()
+while IFS= read -r item; do
+  if [[ $item == */* ]]; then
+    items+=("${item%%/*} /${item#*/}")
+  else
+    items+=("$item /StatusNotifierItem")
+  fi
+done < <(busctl --user --timeout=1 --json=short get-property org.kde.StatusNotifierWatcher \
+  /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems \
+  | jq -r '.data[]')
+
+for i in "${!items[@]}"; do
+  read -r service path <<<"${items[i]}"
+  busctl --user --timeout=1 --json=short call "$service" "$path" \
+    org.freedesktop.DBus.Properties GetAll s org.kde.StatusNotifierItem \
+    >"$lookups/$i" 2>/dev/null &
+done
+wait
+
+# Wine Ids are based on window handles and may collide across prefixes. Do not
+# guess if more than one live item claims the requested Id.
+matches=()
+silentWineApps=0
+for i in "${!items[@]}"; do
+  read -r service path <<<"${items[i]}"
+  if [[ -s $lookups/$i ]]; then
+    if [[ $(jq -r '.data[0].Id.data // empty' "$lookups/$i") == "$want" ]]; then
+      matches+=("$service $path")
+    fi
+  elif [[ $want == wine-* ]]; then
+    pid=$(busctl --user --timeout=1 call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus GetConnectionUnixProcessID s "$service" 2>/dev/null | awk '{ print $2 }')
+    exe=""
+    if [[ -n $pid ]]; then exe=$(readlink "/proc/$pid/exe" 2>/dev/null || true); fi
+    exe=${exe% (deleted)}
+    case ${exe##*/} in
+      "" | wine | wine64 | wine-preloader | wine64-preloader | FEX* | box64 | box86)
+        silentWineApps=$(( silentWineApps + 1 ))
+        ;;
+    esac
+  fi
+done
+
+if (( ${#matches[@]} != 1 || silentWineApps > 0 )); then
+  printf 'dhms-tray-context-menu: %s tray items have Id %s, %s possible Wine apps did not answer\n' \
+    "${#matches[@]}" "$want" "$silentWineApps" >&2
+  exit 1
+fi
+read -r service path <<<"${matches[0]}"
+
+# StatusNotifierItem.ContextMenu takes X11 root coordinates. Translate the
+# Hyprland pointer position through the output's scale/rotation when available.
+x=0 y=0
+read -r cx cy < <(hyprctl cursorpos -j | jq -r '"\(.x) \(.y)"')
+monitor=$(hyprctl monitors -j | jq -c --argjson cx "$cx" --argjson cy "$cy" '
+  first(.[]
+    | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as [$w, $h]
+    | .w = $w / .scale | .h = $h / .scale
+    | select($cx >= .x and $cy >= .y and $cx < .x + .w and $cy < .y + .h))')
+if [[ -n $monitor ]] && command -v xrandr >/dev/null 2>&1; then
+  read -r name mx my mw <<<"$(jq -r '"\(.name) \(.x) \(.y) \(.w)"' <<<"$monitor")"
+  geometry=$(xrandr --listmonitors 2>/dev/null | awk -v n="$name" '$NF == n { print $3 }')
+  if [[ $geometry =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)$ ]]; then
+    read -r x y < <(awk -v cx="$cx" -v cy="$cy" -v mx="$mx" -v my="$my" -v mw="$mw" \
+      -v xw="${BASH_REMATCH[1]}" -v xx="${BASH_REMATCH[3]}" -v xy="${BASH_REMATCH[4]}" \
+      'BEGIN { s = xw / mw; printf "%d %d\n", xx + (cx - mx) * s, xy + (cy - my) * s }')
+  fi
+fi
+
+busctl --user --timeout=1 call "$service" "$path" org.kde.StatusNotifierItem ContextMenu ii "$x" "$y"

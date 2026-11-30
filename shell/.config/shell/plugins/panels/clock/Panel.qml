@@ -242,10 +242,10 @@ Panel {
     ipcTarget: "dhms.clock"
     manageIpc: false
 
-    SystemClock {
+    WallClock {
         id: clock
 
-        precision: SystemClock.Minutes
+        step: 60000
         onDateChanged: {
             if (Model.keyForDate(clock.date) === String(root.todayKey))
                 return ;
