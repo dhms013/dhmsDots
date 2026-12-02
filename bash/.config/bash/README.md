@@ -1,7 +1,7 @@
 # Bash config
 
-Interactive Bash setup: `rc` sources five focused files, then `functions`
-sources every module in `modules/`. This is Bash-only; zsh and fish are not
+Interactive Bash setup: `rc` sources five focused files, and `functions`
+loads the Bash modules in `modules/`. This is Bash-only; zsh and fish are not
 supported.
 
 ## Contents
@@ -11,7 +11,7 @@ supported.
 | `rc` | Source order: `aliases`, `envs`, `functions`, `init`, `shell`; binds `inputrc` only for interactive shells |
 | `aliases` | `eza`, `fzf`, git short aliases, `fetch`, `t`, `n`, and `c` |
 | `envs` | `SUDO_EDITOR` from `$EDITOR`, FZF/bat/man defaults, newest OpenJDK `JAVA_HOME`, `PATH`, `DHMSDOTS_PATH` |
-| `functions` | `for f in ~/.config/bash/modules/*; do source "$f"; done` |
+| `functions` | Sources module files in `~/.config/bash/modules/`, skipping Markdown |
 | `init` | Optional `starship`, `zoxide`, and system `fzf` completion/keybindings |
 | `inputrc` | Readline: arrow-key history search, case-insensitive completion, hidden-file rules |
 | `shell` | History append/size, `bash_completion`, `set +h` for mise, `thefuck --alias` |
