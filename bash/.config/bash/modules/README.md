@@ -1,7 +1,7 @@
 # Bash modules
 
-[`../functions`](../functions) sources every file here on interactive shell
-start; no registry, no lazy loading.
+[`../functions`](../functions) sources the module files at interactive shell
+startup and skips Markdown files and subdirectories.
 
 ## Contents
 
@@ -18,8 +18,7 @@ start; no registry, no lazy loading.
 ## Live config
 
 `bash/.config/bash/modules/tmux` → `~/.config/bash/modules/tmux` via stow;
-`../functions` sources `~/.config/bash/modules/*`, so a new file only needs a
-new shell.
+open a new shell to load a newly installed module.
 
 ## Integration
 

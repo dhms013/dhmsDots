@@ -1,1 +1,6 @@
-for f in ~/.config/bash/modules/*; do source "$f"; done
+# shellcheck shell=bash
+for f in ~/.config/bash/modules/*; do
+  [[ -f $f && $f != *.md ]] || continue
+  # shellcheck source=/dev/null
+  source "$f"
+done
