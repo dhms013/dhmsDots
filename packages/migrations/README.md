@@ -4,7 +4,7 @@ One-shot scripts that adapt an existing machine to changes the plain installer c
 
 ## Contents
 
-Thirteen shipped scripts, each named `<unix-timestamp>.sh`:
+Fourteen shipped scripts, each named `<unix-timestamp>.sh`:
 
 | Migration | Effect |
 |-----------|--------|
@@ -21,6 +21,7 @@ Thirteen shipped scripts, each named `<unix-timestamp>.sh`:
 | `1791654517.sh` | Installs fcitx5 stack, provisions `~/.config/environment.d` and `~/.config/fcitx5` |
 | `1791742724.sh` | Adds foot, stows it, comments out old `xdg-terminals.list` entries and makes foot default |
 | `1791745829.sh` | Re-stows foot for its `X-TerminalArg*` desktop file and refreshes the desktop database |
+| `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
 
 ## Live config
 
