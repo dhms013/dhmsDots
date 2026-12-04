@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Ui
 import qs.Commons
@@ -18,14 +19,12 @@ Panel {
   property int pendingBrightnessPercent: 0
   property bool brightnessSetQueued: false
   property bool brightnessAvailable: false
-  property string internalMonitor: ""
-  property string externalMonitor: ""
   property string focusedMonitor: ""
-  property bool internalEnabled: false
-  property bool mirrorEnabled: false
   property string monitorScale: ""
   property var displays: []
   property int enabledDisplayCount: 0
+  readonly property bool mirrorAvailable: displays.length > 1 && displays.some(display => !display.internal)
+  readonly property bool mirrorEnabled: displays.some(display => display.mirrored)
 
   // Carry sub-notch touchpad deltas between wheel events.
   property real wheelAccumulator: 0
@@ -37,6 +36,7 @@ Panel {
   //   "scale"      - 6 Button scale presets; treated as a single
   //                  horizontal row from j/k's perspective. h/l moves
   //                  between presets, identical to bluetooth's header.
+  //   "mirror"     - single toggle below the scale presets.
   //   "monitors"   - vertical display row list for enabling/disabling displays;
   //                  j/k walks each row.
   // Mouse hover on a target updates root state via the components' `hovered`
@@ -77,6 +77,7 @@ Panel {
     if (brightnessAvailable) list.push("brightness")
     list.push("textsize")
     list.push("scale")
+    if (mirrorAvailable) list.push("mirror")
     if (displays.length > 1) list.push("monitors")
     return list
   }
@@ -85,6 +86,7 @@ Panel {
     if (section === "brightness") return 0  // only the slider sentinel at -1
     if (section === "textsize") return 0    // slider sentinel at -1, like brightness
     if (section === "scale") return scaleValues.length
+    if (section === "mirror") return 1
     if (section === "monitors") return displays.length
     return 0
   }
@@ -151,6 +153,10 @@ Panel {
       setScale(scaleValues[selectedIndex])
       return
     }
+    if (focusSection === "mirror") {
+      toggleMirror()
+      return
+    }
     if (focusSection === "monitors" && selectedIndex >= 0 && selectedIndex < displays.length) {
       var d = displays[selectedIndex]
       if (d) toggleDisplay(d.name, d.enabled)
@@ -213,6 +219,7 @@ Panel {
       brightnessAvailable: root.brightnessAvailable,
       focusedMonitor: root.focusedMonitor,
       scale: root.monitorScale,
+      mirrorEnabled: root.mirrorEnabled,
       displays: root.displays
     })
   }
@@ -230,7 +237,8 @@ Panel {
   }
 
   function refresh() {
-    if (!stateProc.running) stateProc.running = true
+    if (stateProc.running) refreshSoon.restart()
+    else stateProc.running = true
   }
 
   function setBrightness(value) {
@@ -297,16 +305,24 @@ Panel {
   }
 
   function toggleDisplay(name, enabled) {
-    if (!name) return
+    if (!name || root.mirrorEnabled || actionProc.running) return
     if (enabled && root.enabledDisplayCount <= 1) return
 
     actionProc.command = ["hyprctl", "keyword", "monitor", name + (enabled ? ",disable" : ",preferred,auto,auto")]
-    if (!actionProc.running) actionProc.running = true
+    actionProc.running = true
   }
 
   function setScale(scale) {
+    if (actionProc.running) return
     actionProc.command = ["bash", "-c", "dhms-hyprland-monitor-scaling " + scale]
-    if (!actionProc.running) actionProc.running = true
+    actionProc.running = true
+  }
+
+  function toggleMirror() {
+    if (!mirrorAvailable || actionProc.running || refreshSoon.running) return
+    actionProc.command = ["hyprctl", "eval",
+      'require("monitor-mirror").set_enabled(' + (mirrorEnabled ? "false" : "true") + ")"]
+    actionProc.running = true
   }
 
   // ---- Text size (shell base font + GTK text-scaling, via one CLI) ----
@@ -383,23 +399,39 @@ Panel {
     onTriggered: root.refresh()
   }
 
+  Timer {
+    id: refreshSoon
+    interval: 150
+    onTriggered: root.refresh()
+  }
+
+  Connections {
+    target: Quickshell
+    function onScreensChanged() { refreshSoon.restart() }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name === "monitoradded" || event.name === "monitorremoved")
+        refreshSoon.restart()
+    }
+  }
+
   Process {
     id: stateProc
     command: ["dhms-monitor-state"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        if (!text) return
         var lines = String(text || "").split("\n")
         var brightness = String(lines[0] || "").trim()
         root.brightnessAvailable = brightness !== "unavailable" && brightness !== ""
         root.brightnessPercent = root.brightnessAvailable ? Math.max(0, Math.min(100, parseInt(brightness, 10))) : 0
-        root.internalMonitor = String(lines[1] || "").trim()
-        root.externalMonitor = String(lines[2] || "").trim()
-        root.internalEnabled = String(lines[3] || "").trim() !== ""
-        root.mirrorEnabled = String(lines[4] || "").trim() === root.externalMonitor && root.externalMonitor !== ""
-        root.focusedMonitor = String(lines[5] || "").trim()
-        root.monitorScale = root.normalizeScale(String(lines[6] || "").trim())
-        root.updateDisplays(String(lines[7] || "[]").trim())
+        root.focusedMonitor = String(lines[1] || "").trim()
+        root.monitorScale = root.normalizeScale(String(lines[2] || "").trim())
+        root.updateDisplays(String(lines[3] || "[]").trim())
       }
     }
   }
@@ -432,7 +464,7 @@ Panel {
   Process {
     id: actionProc
     stdout: StdioCollector { waitForEnd: true }
-    onRunningChanged: if (!running) root.refresh()
+    onRunningChanged: if (!running) refreshSoon.restart()
   }
 
   // Applies text size via the CLI, which rewrites the shell override file;
@@ -783,6 +815,26 @@ Panel {
                 }
               }
             }
+
+            Toggle {
+              id: mirrorToggle
+              width: parent.width
+              visible: root.mirrorAvailable
+              activeFocusOnTab: false
+              label: "Mirror displays"
+              checked: root.mirrorEnabled
+              foreground: root.bar.foreground
+              fontFamily: root.bar.fontFamily
+              hasCursor: root.cursorActive && root.focusSection === "mirror"
+              onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(mirrorToggle)
+              onClicked: root.toggleMirror()
+              onHovered: function(isHovered) {
+                if (!isHovered || root.reflowingText) return
+                root.cursorActive = true
+                root.focusSection = "mirror"
+                root.selectedIndex = 0
+              }
+            }
           }
 
           // ---------- Monitors ----------
@@ -856,7 +908,7 @@ Panel {
     required property int rowIndex
 
     readonly property bool isFocused: display && display.focused
-    readonly property bool canToggle: display && (!display.enabled || root.enabledDisplayCount > 1)
+    readonly property bool canToggle: display && !root.mirrorEnabled && (!display.enabled || root.enabledDisplayCount > 1)
 
     hasCursor: root.cursorActive && root.focusSection === "monitors" && root.selectedIndex === rowIndex
     onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(monitorRow)

@@ -32,7 +32,6 @@ hl.monitor({
 	mode = "highrr",
 	position = has_laptop_panel and "0x-1080" or "0x0",
 	scale = "1",
-	-- mirror = "eDP-1",
 })
 
 hl.monitor({
@@ -49,3 +48,5 @@ hl.monitor({
 	position = "0x0",
 	scale = "1",
 })
+
+require("monitor-mirror")
