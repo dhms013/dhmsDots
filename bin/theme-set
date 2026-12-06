@@ -8,7 +8,8 @@ if [[ -z $1 ]]; then
   exit 1
 fi
 
-export THEME_NAME=$(echo "$1" | sed -E 's/<[^>]+>//g' | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
+THEME_NAME=$(printf '%s' "$1" | sed -E 's/<[^>]+>//g' | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
+export THEME_NAME
 
 restart_apps() {
   if command -v btop >/dev/null; then

@@ -74,17 +74,34 @@ normalize_scale() {
 set_scale() {
   local requested_scale="$1"
   local requested="${2:-$requested_scale}"
-  local monitor_info="$(hyprctl monitors -j | jq -e -c '.[] | select(.focused == true)')"
-  local active_monitor="$(echo "$monitor_info" | jq -r '.name')"
-  local current_scale="$(echo "$monitor_info" | jq -r '.scale')"
-  local width="$(echo "$monitor_info" | jq -r '.width')"
-  local height="$(echo "$monitor_info" | jq -r '.height')"
-  local refresh_rate="$(echo "$monitor_info" | jq -r '.refreshRate')"
-  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+  local monitor_info active_monitor current_scale width height refresh_rate
+  local new_scale new_gdk_scale monitor_lua
+  monitor_info="$(hyprctl monitors -j | jq -e -c '.[] | select(.focused == true)')" || {
+    echo "No focused monitor found" >&2
+    exit 1
+  }
+  active_monitor="$(printf '%s\n' "$monitor_info" | jq -r '.name')"
+  current_scale="$(printf '%s\n' "$monitor_info" | jq -r '.scale')"
+  width="$(printf '%s\n' "$monitor_info" | jq -r '.width')"
+  height="$(printf '%s\n' "$monitor_info" | jq -r '.height')"
+  refresh_rate="$(printf '%s\n' "$monitor_info" | jq -r '.refreshRate')"
+
+  # active_monitor is written into the Lua string eval'd below, so only a plain
+  # connector name may pass; a hostile output name could execute otherwise.
+  if [[ -z $active_monitor || $active_monitor == "null" || ! $active_monitor =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Refusing unsafe monitor name: $active_monitor" >&2
+    exit 1
+  fi
+  if [[ -z $width || -z $height || -z $refresh_rate || $width == "null" || $height == "null" || $refresh_rate == "null" ]]; then
+    echo "Missing monitor geometry for $active_monitor" >&2
+    exit 1
+  fi
+
+  new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
   # GTK only honors integer GDK_SCALE values, so persist the nearest whole
   # factor even when the monitor scale itself is fractional.
-  local new_gdk_scale="$(awk -v scale="$new_scale" 'BEGIN { printf "%d", int(scale + 0.5) }')"
-  local monitor_lua="$HOME/.config/hypr/monitors.lua"
+  new_gdk_scale="$(awk -v scale="$new_scale" 'BEGIN { printf "%d", int(scale + 0.5) }')"
+  monitor_lua="$HOME/.config/hypr/monitors.lua"
 
   # Keep the source's extended-layout position while other outputs mirror it.
   hyprctl eval "local monitor = hl.get_monitor(\"$active_monitor\")
