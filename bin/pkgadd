@@ -9,7 +9,7 @@ resolve_conflicts() {
   conflicts=$(paru -Si "$pkg" 2>/dev/null | sed -n '/Conflicts With/ s/.*: //p' | tr '\n' ' ')
 
   for conflict in $conflicts; do
-    if pacman -Q "$conflict" &>/dev/null; then
+    if pkg-present "$conflict" >/dev/null 2>&1; then
       pkgdrop "$conflict"
     fi
   done
@@ -25,7 +25,7 @@ if pkg-missing "$@"; then
 fi
 
 for pkg in "$@"; do
-  if ! pacman -Q "$pkg" &>/dev/null; then
+  if pkg-missing "$pkg" >/dev/null 2>&1; then
     gum log --level error "Error: Package '$pkg' did not installed" >&2
     exit 1
   fi

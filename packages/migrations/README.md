@@ -4,7 +4,7 @@ One-shot scripts that adapt an existing machine to changes the plain installer c
 
 ## Contents
 
-Fourteen shipped scripts, each named `<unix-timestamp>.sh`:
+Fifteen shipped scripts, each named `<unix-timestamp>.sh`:
 
 | Migration | Effect |
 |-----------|--------|
@@ -22,6 +22,7 @@ Fourteen shipped scripts, each named `<unix-timestamp>.sh`:
 | `1791742724.sh` | Adds foot, stows it, comments out old `xdg-terminals.list` entries and makes foot default |
 | `1791745829.sh` | Re-stows foot for its `X-TerminalArg*` desktop file and refreshes the desktop database |
 | `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
+| `1796540540.sh` | Copies `~/.config/herdr` to a timestamped `.bak`, then re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way |
 
 ## Live config
 

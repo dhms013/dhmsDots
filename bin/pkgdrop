@@ -4,7 +4,7 @@
 # dhms:args=<packages...>
 
 for pkg in "$@"; do
-  if pacman -Q "$pkg" &>/dev/null; then
+  if pkg-present "$pkg" >/dev/null 2>&1; then
     paru -Rns --noconfirm "$pkg"
     gum log --level info "Removed: $pkg"
   fi

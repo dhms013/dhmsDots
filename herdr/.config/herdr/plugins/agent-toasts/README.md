@@ -9,7 +9,7 @@ agent and chat session, instead of herdr's generic "<agent-kind> finished" toast
 | --- | --- |
 | `herdr-plugin.toml` | manifest: id `dhms.agent-toasts`, `pane.agent_status_changed` → `bash notify.sh` |
 | `notify.sh` | event filter, dedup, focus check, notification delivery |
-| `session-title.py` | resolves the exact chat title from Codex/OpenCode metadata |
+| `session-title.sh` | resolves the exact chat title from Codex/OpenCode metadata or the Claude Code terminal title |
 
 `notify.sh` reads `HERDR_PLUGIN_EVENT_JSON`, accepts only `done` (unseen
 completion → "finished") and `blocked` ("needs attention"), re-reads
@@ -21,9 +21,10 @@ agent's tab is the focused workspace's active tab. It never substitutes a
 fallback title: a missing tab label or unresolved chat identity is an error, and
 only a successful `dhms-notification-send` writes the dedup marker.
 
-`session-title.py` reads Codex titles from `session_index.jsonl` or the newest
+`session-title.sh` reads Codex titles from `session_index.jsonl` or the newest
 `state_*.sqlite` (read-only), and OpenCode titles from `opencode.db` or an
-`OC | ` terminal title. It reads only the matched session's metadata.
+`OC | ` terminal title, and Claude Code titles from its own terminal title
+(herdr strips the status glyph). It reads only the matched session's metadata.
 
 ## Live config
 
@@ -35,7 +36,7 @@ the runtime `../../plugins.json`; the manifest is the source, not the registry.
 
 - `../../config.toml` sets `[ui.toast] delivery = "off"` so these are the only
   agent toasts; sound is independent.
-- Uses `jq`, `python3`, `hyprctl`, the `herdr` CLI, and
+- Uses `jq`, `sqlite3`, `hyprctl`, the `herdr` CLI, and
   [`bin/dhms-notification-send`](../../../../../bin/dhms-notification-send).
 - Hooks run as the user; no sudo or installer involvement.
 

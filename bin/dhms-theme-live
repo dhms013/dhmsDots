@@ -122,13 +122,81 @@ color_map() {
 }
 
 opencode_theme() {
-  printf '{"theme":'
-  opencode_tokens | color_map || return 1
-  printf '}\n'
+  local bg fg muted accent red green yellow blue cyan magenta orange surface raised border selection selectionText addBg removeBg
+  bg=${palette[background]} fg=${palette[foreground]} muted=${palette[muted]} accent=${palette[accent]}
+  red=${palette[red]} green=${palette[green]} yellow=${palette[yellow]} blue=${palette[blue]} cyan=${palette[cyan]}
+  magenta=${palette[magenta]} orange=${palette[orange]} surface=${palette[surface]} raised=${palette[raised]}
+  border=${palette[border]} selection=${palette[selection]} selectionText=${palette[selectionText]}
+  addBg=${palette[addBg]} removeBg=${palette[removeBg]}
+  jq -n \
+    --arg bg "$bg" --arg fg "$fg" --arg muted "$muted" --arg accent "$accent" \
+    --arg red "$red" --arg green "$green" --arg yellow "$yellow" --arg blue "$blue" --arg cyan "$cyan" \
+    --arg magenta "$magenta" --arg orange "$orange" --arg surface "$surface" --arg raised "$raised" \
+    --arg border "$border" --arg selection "$selection" --arg selectionText "$selectionText" \
+    --arg addBg "$addBg" --arg removeBg "$removeBg" '
+  {
+    theme: {
+      primary: $accent,
+      secondary: $cyan,
+      accent: $accent,
+      error: $red,
+      warning: $yellow,
+      success: $green,
+      info: $blue,
+      text: $fg,
+      textMuted: $muted,
+      selectedListItemText: $selectionText,
+      background: $bg,
+      backgroundPanel: $surface,
+      backgroundElement: $raised,
+      border: $border,
+      borderActive: $accent,
+      borderSubtle: $border,
+      diffAdded: $green,
+      diffRemoved: $red,
+      diffContext: $muted,
+      diffHunkHeader: $muted,
+      diffHighlightAdded: $green,
+      diffHighlightRemoved: $red,
+      diffAddedBg: $addBg,
+      diffRemovedBg: $removeBg,
+      diffContextBg: $bg,
+      diffLineNumber: $muted,
+      diffAddedLineNumberBg: $addBg,
+      diffRemovedLineNumberBg: $removeBg,
+      markdownText: $fg,
+      markdownHeading: $accent,
+      markdownLink: $blue,
+      markdownLinkText: $cyan,
+      markdownCode: $green,
+      markdownBlockQuote: $muted,
+      markdownEmph: $cyan,
+      markdownStrong: $yellow,
+      markdownHorizontalRule: $border,
+      markdownListItem: $accent,
+      markdownListEnumeration: $accent,
+      markdownImage: $blue,
+      markdownImageText: $cyan,
+      markdownCodeBlock: $fg,
+      syntaxComment: $muted,
+      syntaxKeyword: $accent,
+      syntaxFunction: $blue,
+      syntaxVariable: $fg,
+      syntaxString: $green,
+      syntaxNumber: $yellow,
+      syntaxType: $cyan,
+      syntaxOperator: $cyan,
+      syntaxPunctuation: $fg,
+      thinkingOpacity: 0.6
+    }
+  }
+'
 }
 
 claude_theme() {
-  printf '{"name":"DHMS Current","base":"%s","overrides":' "${palette[mode]}"
+  local base=dark
+  [[ ${palette[mode]} == light ]] && base=light
+  printf '{"name":"DHMS Current","base":"%s","overrides":' "$base"
   claude_tokens | color_map || return 1
   printf '}\n'
 }
@@ -191,7 +259,7 @@ discover_processes() {
     case "$name" in
     opencode | herdr | yazi | helium | chromium) processes[${proc##*/}]=$name ;;
     foot | kitty | ghostty)
-      command -v "$name" >/dev/null || continue
+      pkg-present "$name" >/dev/null 2>&1 || continue
       [[ $(readlink "$proc/ns/mnt" 2>/dev/null) == "$mount_ns" ]] || continue
       for info in "$proc"/fdinfo/[0-9]*; do
         while read -r key index _; do
@@ -313,7 +381,7 @@ hypr_colors() {
   local action=$1 instance=${HYPRLAND_INSTANCE_SIGNATURE:-} snapshot=$state/hypr-colors.json
   local general group key section value primary stop rgb angle i colors code=''
   local -a stops
-  [[ $instance ]] && command -v hyprctl >/dev/null || return 0
+  [[ $instance ]] && pkg-present hyprland >/dev/null 2>&1 || return 0
   if [[ $action == commit ]]; then
     rm -f -- "$snapshot"
     return
@@ -364,7 +432,7 @@ helium_policy() {
     if [[ $action == commit ]]; then return 0; fi
     ;;
   preview)
-    command -v helium-browser >/dev/null || return 0
+    pkg-present helium-browser-bin >/dev/null 2>&1 || return 0
     [[ -f $config/dhms/helium-theme-preview && -d ${policy%/*} && -f $directory/chromium.theme ]] || return 0
     value=$(<"$directory/chromium.theme")
     [[ $value =~ ^([0-9]{1,3}),([0-9]{1,3}),([0-9]{1,3})$ ]] || return 0
@@ -389,9 +457,10 @@ helium_policy() {
   esac
   for name in helium chromium; do
     has_process "$name" || continue
-    [[ $name == helium ]] && name=helium-browser
-    command -v "$name" >/dev/null || continue
-    timeout 2 "$name" --refresh-platform-policy --no-startup-window >/dev/null 2>&1 || true
+    local cmd=$name pkg=$name
+    if [[ $name == helium ]]; then cmd=helium-browser; pkg=helium-browser-bin; fi
+    pkg-present "$pkg" >/dev/null 2>&1 || continue
+    timeout 2 "$cmd" --refresh-platform-policy --no-startup-window >/dev/null 2>&1 || true
   done
 }
 
@@ -401,26 +470,40 @@ has_process() {
   return 1
 }
 
+set_claude_theme_setting() {
+  local settings=$1 tmp current
+  mkdir -p -- "${settings%/*}" || return 1
+  current='{}'
+  if [[ -f $settings ]]; then
+    current=$(<"$settings")
+  fi
+  tmp=$(jq -e '.theme = "custom:dhms-current"' <<<"$current" 2>/dev/null) || return 1
+  printf '%s\n' "$tmp" | publish "$settings" || return 1
+}
+
 refresh_apps() {
   local directory=$1 action=$2 pid tty key colors shell='' wallpaper first_line=''
   local nvim_preview=$HOME/.cache/dhms/nvim-live/preview.json
 
   discover_processes || return 1
   refresh_terminals "$directory" || return 1
-  if command -v opencode >/dev/null; then
+  if pkg-present opencode >/dev/null 2>&1; then
     opencode_theme | publish "$config/opencode/themes/dhms-current.json" || return 1
   fi
-  if command -v claude >/dev/null; then
+  if pkg-present claude-code >/dev/null 2>&1; then
     claude_theme | publish "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/themes/dhms-current.json" || return 1
+    if [[ $action == commit ]]; then
+      set_claude_theme_setting "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" || return 1
+    fi
   fi
-  if [[ $action == commit ]] && command -v codex >/dev/null; then
+  if [[ $action == commit ]] && pkg-present openai-codex >/dev/null 2>&1; then
     codex_theme | publish "${CODEX_HOME:-$HOME/.codex}/themes/dhms-current.tmTheme" || return 1
   fi
-  if command -v yazi >/dev/null && [[ ! -L $yazi_config ]]; then
+  if pkg-present yazi >/dev/null 2>&1 && [[ ! -L $yazi_config ]]; then
     if [[ -f $yazi_config ]]; then IFS= read -r first_line <"$yazi_config"; fi
     if [[ ! -e $yazi_config || $first_line == "$marker" ]]; then
       yazi_theme | publish "$yazi_config" || return 1
-      if command -v ya >/dev/null && has_process yazi; then
+      if pkg-present yazi >/dev/null 2>&1 && has_process yazi; then
         timeout 2 ya emit-to 0 app:theme >/dev/null 2>&1 || true
       fi
     fi
@@ -430,10 +513,10 @@ refresh_apps() {
   for pid in "${!processes[@]}"; do
     case ${processes[$pid]} in
     opencode)
-      if command -v opencode >/dev/null; then signal_if_caught "$pid" "$(kill -l USR2)"; fi
+      if pkg-present opencode >/dev/null 2>&1; then signal_if_caught "$pid" "$(kill -l USR2)"; fi
       ;;
     herdr)
-      command -v herdr >/dev/null || continue
+      pkg-present herdr-bin >/dev/null 2>&1 || continue
       tty=$(readlink "/proc/$pid/fd/0" 2>/dev/null) || continue
       if [[ $tty == /dev/pts/* ]]; then signal_if_caught "$pid" "$(kill -l WINCH)"; fi
       ;;
@@ -445,10 +528,10 @@ refresh_apps() {
   done | base64 -w0) || return 1
   case "$action" in
   preview)
-    if command -v nvim >/dev/null; then
+    if pkg-present neovim >/dev/null 2>&1; then
       publish "$nvim_preview" <"$directory/dhms-palette.json" || return 1
     fi
-    if command -v qs >/dev/null; then
+    if pkg-present quickshell >/dev/null 2>&1; then
       if [[ -f $directory/shell.toml ]]; then shell=$(base64 -w0 -- "$directory/shell.toml"); fi
       timeout 3 dhms-shell -q shell previewTheme "$colors" "$shell" || true
       if [[ -d $directory/backgrounds ]]; then
@@ -463,7 +546,7 @@ refresh_apps() {
     ;;
   restore)
     rm -f -- "$nvim_preview" || return 1
-    if command -v qs >/dev/null; then
+    if pkg-present quickshell >/dev/null 2>&1; then
       timeout 3 dhms-shell -q shell clearThemePreview "$colors" || true
       timeout 3 dhms-shell -q background refresh || true
     fi

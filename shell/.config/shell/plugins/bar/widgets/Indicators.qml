@@ -8,7 +8,9 @@ BarWidget {
   id: root
   moduleName: "dhms.indicators"
 
-  readonly property var defaultIndicatorEntries: [ "Dictation", "Reminder", "NightLight", "Dnd", "ScreenRecording", "StayAwake", "Tailscale" ]
+  // Only ids that ship an indicators/<id>.qml file belong here; the upstream
+  // Omarchy defaults (Dictation, Reminder, NightLight) have no file in dhms.
+  readonly property var defaultIndicatorEntries: [ "StayAwake", "Dnd", "ScreenRecording", "Tailscale" ]
   readonly property var indicatorEntries: indicatorEntriesFromSettings(settings)
   property var activeIndicatorIds: []
   property var indicatorActiveStates: ({})
@@ -106,12 +108,14 @@ BarWidget {
     return states
   }
 
-  function orderedActiveIds(states, preferredOrder) {
+  function orderedActiveIds(states) {
     var ids = []
 
-    for (var i = 0; i < preferredOrder.length; i++) {
-      var id = preferredOrder[i]
-      if (ids.indexOf(id) === -1 && hasIndicatorId(id) && states[id] === true) ids.push(id)
+    // Active indicators follow the configured entry order, not activation
+    // history, so reordering the widget moves them wherever they are shown.
+    for (var i = 0; i < indicatorEntries.length; i++) {
+      var id = entryId(indicatorEntries[i])
+      if (id !== "" && ids.indexOf(id) === -1 && states[id] === true) ids.push(id)
     }
 
     return ids
@@ -141,16 +145,13 @@ BarWidget {
 
     indicatorActiveStates = states
 
-    var ids = orderedActiveIds(states, activeIndicatorIds)
-    // The active block sits closest to the clock, so newcomers go on the far
-    // side of it. Appending would shove everything already showing sideways.
-    if (active && ids.indexOf(id) === -1 && hasIndicatorId(id)) ids.unshift(id)
+    var ids = orderedActiveIds(states)
     activeIndicatorIds = ids
     syncActiveIndicatorModel()
   }
 
   function syncActiveIndicatorOrder() {
-    activeIndicatorIds = orderedActiveIds(indicatorActiveStates, activeIndicatorIds)
+    activeIndicatorIds = orderedActiveIds(indicatorActiveStates)
     syncActiveIndicatorModel()
   }
 
@@ -194,6 +195,14 @@ BarWidget {
       onHoveredChanged: root.setIndicatorAreaHovered(hovered)
     }
 
+    ActiveIndicatorBlock {
+      id: activeHorizontalBlock
+      indicatorsModule: root
+      indicatorModel: activeIndicatorModel
+      horizontal: true
+      reportActiveState: !root.vertical
+    }
+
     Item {
       id: inactiveHorizontalArea
 
@@ -217,14 +226,6 @@ BarWidget {
         onHoveredChanged: root.setIndicatorAreaHovered(hovered)
       }
     }
-
-    ActiveIndicatorBlock {
-      id: activeHorizontalBlock
-      indicatorsModule: root
-      indicatorModel: activeIndicatorModel
-      horizontal: true
-      reportActiveState: !root.vertical
-    }
   }
 
   Column {
@@ -235,6 +236,14 @@ BarWidget {
 
     HoverHandler {
       onHoveredChanged: root.setIndicatorAreaHovered(hovered)
+    }
+
+    ActiveIndicatorBlock {
+      id: activeVerticalBlock
+      indicatorsModule: root
+      indicatorModel: activeIndicatorModel
+      horizontal: false
+      reportActiveState: root.vertical
     }
 
     Item {
@@ -259,14 +268,6 @@ BarWidget {
       HoverHandler {
         onHoveredChanged: root.setIndicatorAreaHovered(hovered)
       }
-    }
-
-    ActiveIndicatorBlock {
-      id: activeVerticalBlock
-      indicatorsModule: root
-      indicatorModel: activeIndicatorModel
-      horizontal: false
-      reportActiveState: root.vertical
     }
   }
 

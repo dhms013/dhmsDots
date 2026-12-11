@@ -8,7 +8,6 @@
 
 for pkg in "$@"; do
   if ! pacman -Q "$pkg" &>/dev/null; then
-    gum log --level info "$pkg is missing"
     exit 0
   fi
 done

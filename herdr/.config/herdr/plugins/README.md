@@ -9,7 +9,7 @@ plugin checkout under `$HOME`.
 | Path | Role |
 | --- | --- |
 | [`agent-toasts/`](agent-toasts/README.md) | tracked local plugin: agent done/blocked toasts |
-| [`config/`](config/README.md) | per-plugin runtime settings directory (empty; ignored) |
+| `config/` | per-plugin runtime settings directory (machine-local, not tracked) |
 
 The manifest declares `id = "dhms.agent-toasts"`, version `0.1.0`,
 `min_herdr_version = "0.9.1"`, and one event: `pane.agent_status_changed` →
@@ -19,9 +19,10 @@ registry must be regenerated on a new machine.
 
 ## Live config
 
-`herdr/.config/herdr/plugins/...` → `~/.config/herdr/plugins/...` via stow in
-`packages/scripts/dotfiles.sh`. Tracked plugin sources arrive as regular files;
-`config/` is runtime state and is excluded locally via `.git/info/exclude`.
+`herdr/.config/herdr/plugins/...` → `~/.config/herdr/plugins/...` via
+`stow --no-folding` in `packages/scripts/dotfiles.sh`. Each tracked plugin file
+is its own link inside a real directory; `config/` is runtime state that exists
+only in `~/.config/herdr/plugins/`, never in this tree.
 
 ## Integration
 

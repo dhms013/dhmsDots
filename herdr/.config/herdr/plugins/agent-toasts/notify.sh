@@ -101,7 +101,7 @@ fi
 # A missing identity/title is an error; do not substitute status text, an
 # agent/pane label, or the name of another chat sharing its working directory.
 plugin_root=${HERDR_PLUGIN_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}
-if ! msg=$(python3 "$plugin_root/session-title.py" <<<"$pane"); then
+if ! msg=$(bash "$plugin_root/session-title.sh" <<<"$pane"); then
   echo "Herdr notification: chat title resolution failed for source pane $pane_id" >&2
   exit 1
 fi

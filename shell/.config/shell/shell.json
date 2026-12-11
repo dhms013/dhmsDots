@@ -16,10 +16,10 @@
           "id": "dhms.system-monitor"
         },
         {
-          "id": "dhms.indicators"
+          "id": "dhms.weather"
         },
         {
-          "id": "dhms.weather"
+          "id": "dhms.indicators"
         }
       ],
       "center": [
@@ -39,6 +39,9 @@
       "right": [
         {
           "id": "dhms.tray"
+        },
+        {
+          "id": "dhms.agents"
         },
         {
           "id": "dhms.clock",

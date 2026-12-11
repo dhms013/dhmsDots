@@ -8,7 +8,6 @@
 
 for pkg in "$@"; do
   pacman -Q "$pkg" &>/dev/null || exit 1
-  gum log --level info "$pkg is present"
 done
 
 exit 0

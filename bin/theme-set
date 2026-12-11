@@ -19,9 +19,9 @@ restart_apps() {
 
 theme-template || exit 1
 restart_apps
-if command -v hyprctl >/dev/null; then hyprctl reload; fi
+if pkg-present hyprland >/dev/null 2>&1; then hyprctl reload; fi
 dhms-theme-live commit
-if command -v gsettings >/dev/null; then theme-gnome; fi
+if pkg-present glib2 >/dev/null 2>&1; then theme-gnome; fi
 theme-browser
 if command -v hermes >/dev/null || [[ -x $HOME/.local/bin/hermes ]] || pacman -Qq hermes-desktop >/dev/null 2>&1; then
   hermes-theme-set

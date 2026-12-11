@@ -9,7 +9,7 @@ The eleven installer modules executed by `../../install.sh` (Arch only, sudo req
 | `logo.sh` | Prints the ANSI logo; no machine changes |
 | `resolver.sh` | Enables/starts `systemd-resolved`, then symlinks its stub over `/etc/resolv.conf` |
 | `install.sh` | Backs up and replaces `/etc/pacman.conf`, installs `base-devel git`, builds `paru` from AUR, installs `../pkgList` (repo via pacman, rest via paru, per-package retry) |
-| `dotfiles.sh` | Timestamped backup of every stow target, then stows `bash btop fastfetch foot ghostty herdr hypr hyprland-preview-share-picker kitty nvim shell themes tmux`; copies `config/*` into `~/.config`, chmod 775 `bin/`, creates `~/.config/themes/current`, signals kitty/ghostty to reload |
+| `dotfiles.sh` | Timestamped backup of every stow target, then stows `bash btop fastfetch foot ghostty hypr hyprland-preview-share-picker kitty nvim shell themes tmux`, plus `herdr` with `--no-folding` (copies `~/.config/herdr` to a timestamped `.bak`, then links each tracked file); copies `config/*` into `~/.config`, chmod 775 `bin/`, creates `~/.config/themes/current`, signals kitty/ghostty to reload |
 | `services.sh` | `systemctl --user enable --now pipewire pipewire-pulse wireplumber`, `sudo systemctl enable power-profiles-daemon`, `sudo updatedb` |
 | `dirs.sh` | `mkdir -p` for `~/Downloads`, `~/Documents`, `~/Work`, `~/Pictures/Screenshots`, `~/Videos/Screenrecords` |
 | `defaults.sh` | Refreshes the desktop database; xdg defaults: images→imv, browser/mail→helium.desktop, video→mpv, text→nvim |

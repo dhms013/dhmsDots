@@ -576,7 +576,7 @@ set_background() {
   # IPC. Pushing the symlink path itself would string-match as "unchanged" on
   # every switch after the first and leave only the ~1s watcher to repaint.
   ln -nsf "$bg_target" "$LINKED_BG"
-  if command -v qs >/dev/null; then dhms-shell -q background set "$bg_target"; fi
+  if pkg-present quickshell >/dev/null 2>&1; then dhms-shell -q background set "$bg_target"; fi
 }
 
 # Re-theme the running shell (bar, menus, popups) without a restart. Mirrors
@@ -585,7 +585,7 @@ set_background() {
 # treats them as "keep current".
 push_shell_theme() {
   local colors_b64="" shell_b64=""
-  command -v qs >/dev/null || return 0
+  pkg-present quickshell >/dev/null 2>&1 || return 0
   [[ -f $CURRENT_THEME_PATH/colors.toml ]] && colors_b64=$(base64 -w 0 "$CURRENT_THEME_PATH/colors.toml")
   [[ -f $CURRENT_THEME_PATH/shell.toml ]] && shell_b64=$(base64 -w 0 "$CURRENT_THEME_PATH/shell.toml")
   dhms-shell shell applyTheme "$colors_b64" "$shell_b64" >/dev/null 2>&1 || true
@@ -618,7 +618,7 @@ push_shell_theme
 push_nvim_theme() {
   local nvim_src="$CURRENT_THEME_PATH/neovim.lua"
   local live_dst="$HOME/.cache/dhms/nvim-live/neovim.lua"
-  if command -v nvim >/dev/null && [[ -f $nvim_src ]]; then
+  if pkg-present neovim >/dev/null 2>&1 && [[ -f $nvim_src ]]; then
     mkdir -p "$(dirname "$live_dst")"
     cp "$nvim_src" "$live_dst"
   fi

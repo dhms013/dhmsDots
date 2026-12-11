@@ -22,7 +22,7 @@ state() {
 
 cmd=${1:-status}
 
-if ! command -v tailscale >/dev/null 2>&1; then
+if pkg-missing tailscale >/dev/null 2>&1; then
   case $cmd in
   status) echo off ;;
   *)

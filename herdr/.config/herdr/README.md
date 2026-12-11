@@ -25,11 +25,11 @@ workspaces, windows to tabs, panes to panes.
 
 ## Live config
 
-`packages/scripts/dotfiles.sh` stows `herdr` with the other packages:
-`herdr/.config/herdr/...` → `~/.config/herdr/...`. Because the whole directory
-is a stow link, files herdr creates at runtime land back in this working tree;
-they are excluded through `.git/info/exclude` (machine-local), not the repo
-`.gitignore`. Do not commit or hand-edit them.
+`packages/scripts/dotfiles.sh` stows `herdr` with `stow --no-folding`: each
+tracked file under `herdr/.config/herdr/...` becomes its own link in
+`~/.config/herdr/...`. The directories stay real, so the files herdr creates at
+runtime (registry, logs, sockets, sessions, `plugins/config/`) remain
+machine-local in `~/.config/herdr` and never enter this working tree.
 
 ## Integration
 

@@ -5,10 +5,14 @@
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dhmsDots}"
 
 STOW_PKGS=(
-  bash btop fastfetch foot ghostty herdr
+  bash btop fastfetch foot ghostty
   hypr hyprland-preview-share-picker
   kitty nvim shell themes tmux
 )
+
+# Stowed file by file (--no-folding): the app writes logs, sockets and session
+# state into its config dir, which must stay a real, machine-local directory.
+NOFOLD_PKGS=(herdr)
 
 backup_if_exists() {
   local target="$1"
@@ -37,6 +41,21 @@ stow_dotfiles() {
     target="$(resolve_stow_target "$pkg")"
     backup_if_exists "$target"
   done
+  # Snapshot the whole directory (copy: a running app keeps its sockets and
+  # state there), then move aside only real files where tracked ones go.
+  for pkg in "${NOFOLD_PKGS[@]}"; do
+    target="$(resolve_stow_target "$pkg")"
+    if [[ -d $target ]]; then
+      local ts
+      ts="$(date +%Y%m%d-%H%M%S)"
+      echo "==> Backing up: $target → ${target}.bak.$ts"
+      cp -a "$target" "${target}.bak.$ts"
+    fi
+    while IFS= read -r file; do
+      target="$HOME/${file#"$DOTFILES_DIR/$pkg/"}"
+      [[ -L $target ]] || backup_if_exists "$target"
+    done < <(find "$DOTFILES_DIR/$pkg" -type f)
+  done
 
   echo "==> Stowing dotfiles"
   cd "$DOTFILES_DIR" || exit 1
@@ -44,6 +63,7 @@ stow_dotfiles() {
   # would silently rewrite repo files with machine-local content if a target
   # slipped through (e.g. a nested path the backup loop did not cover).
   stow "${STOW_PKGS[@]}"
+  stow --no-folding "${NOFOLD_PKGS[@]}"
 }
 
 copy_extra_configs() {

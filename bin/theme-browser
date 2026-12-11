@@ -24,7 +24,12 @@ set_browser_policy() {
   local browser installed=0
 
   for browser in "$@"; do
-    if command -v "$browser" >/dev/null; then
+    case "$browser" in
+      helium-browser) browser=helium-browser-bin ;;
+      google-chrome-stable) browser=google-chrome ;;
+      brave) browser=brave-bin ;;
+    esac
+    if pkg-present "$browser" >/dev/null 2>&1; then
       installed=1
       break
     fi

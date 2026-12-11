@@ -1,0 +1,43 @@
+#!/bin/bash
+
+# dhms:summary=Launch an AI coding agent in a terminal
+# dhms:group=agent
+# dhms:args=[--agent <id>|--provider <id>|--pick]
+# dhms:examples=dhms agent --agent claude | dhms agent --pick
+
+set -euo pipefail
+
+choice="${1:-}"
+case "$choice" in
+  --agent)
+    agent="${2:-}"
+    case "$agent" in
+      claude|codex|opencode|hermes|copilot|kimi|qwen|vibe|devin|grok|muse|agy|cursor-agent|dsh) exec dhms-floating-terminal "$agent" ;;
+      "") echo "dhms-agent: missing agent id" >&2; exit 1 ;;
+      *) exec dhms-floating-terminal "$agent" ;;
+    esac
+    ;;
+  --provider)
+    # Providers without a dedicated harness open in OpenCode.
+    exec dhms-floating-terminal opencode
+    ;;
+  --pick|"")
+    options=()
+    for cmd in claude codex opencode hermes copilot agy cursor-agent kimi qwen vibe devin grok; do
+      command -v "$cmd" >/dev/null 2>&1 && options+=("$cmd")
+    done
+    if (( ${#options[@]} == 0 )); then
+      echo "dhms-agent: no supported agent CLI found" >&2
+      exit 1
+    fi
+    if command -v gum >/dev/null 2>&1 && [[ -t 1 ]]; then
+      selected=$(printf '%s\n' "${options[@]}" | gum choose --header "Open agent")
+      [[ -n $selected ]] || exit 0
+      exec dhms-floating-terminal "$selected"
+    fi
+    exec dhms-floating-terminal "${options[0]}"
+    ;;
+  *)
+    exec dhms-floating-terminal "$choice"
+    ;;
+esac

@@ -4,7 +4,7 @@
 # dhms:args=<packages...>
 
 for pkg in "$@"; do
-  if ! pacman -Q "$pkg" &>/dev/null; then
+  if pkg-missing "$pkg" >/dev/null 2>&1; then
     gum log --level error "$pkg is not installed"
   else
     echo "$pkg is present..."
