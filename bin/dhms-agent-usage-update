@@ -12,6 +12,13 @@
 
 set -euo pipefail
 
+# Quickshell spawns this from a systemd session that carries PATH but not
+# DHMSDOTS_PATH, and the collectors read that variable to find the vendored
+# python helpers. Fall back to the checkout this script lives in so a refresh
+# from the bar behaves like one from an interactive shell.
+BIN_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+export DHMSDOTS_PATH="${DHMSDOTS_PATH:-$(dirname -- "$BIN_DIR")}"
+
 USAGE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dhms/agents/usage"
 mkdir -p "$USAGE_DIR"
 
@@ -67,7 +74,7 @@ export DHMS_AGENT_USAGE_REFRESH_AT=${EPOCHREALTIME/,/.}
 
 max_jobs=2
 pids=()
-for collector in "$DHMSDOTS_PATH"/bin/dhms-agent-usage-*; do
+for collector in "$BIN_DIR"/dhms-agent-usage-*; do
   [[ -x $collector ]] || continue
   agent="${collector##*/dhms-agent-usage-}"
   [[ $agent == "update" ]] && continue

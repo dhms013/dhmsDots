@@ -5,5 +5,10 @@
 # The config lives at ~/.config/shell (stowed), not the quickshell default
 # dir, so the relaunch must pass -p explicitly.
 
+# uwsm-app starts from the systemd user environment, which does not carry the
+# login session's DHMSDOTS_PATH, but bar-spawned helpers (agent collectors,
+# dhms-shell, plugin-catalog) read it.
+export DHMSDOTS_PATH="${DHMSDOTS_PATH:-$HOME/.dhmsDots}"
+
 pkill -x quickshell
 setsid uwsm-app -- quickshell -p "$HOME/.config/shell" >/dev/null 2>&1 &

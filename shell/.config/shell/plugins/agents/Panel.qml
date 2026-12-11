@@ -45,8 +45,9 @@ Panel {
     settings: root.settings
   }
 
-  // Countdowns read this rather than Date.now() so an open panel keeps
-  // counting down while it sits there.
+  // A limit resets at a fixed moment, so show the clock time rather than a
+  // countdown that is only re-derived when the panel re-reads its records.
+  // nowMs still drives the "reset due" flip between refreshes.
   property double nowMs: Date.now()
 
   Timer {
@@ -84,13 +85,14 @@ Panel {
   function resetsText(limit) {
     var at = Date.parse(String(limit && limit.resetsAt || ""))
     if (!isFinite(at)) return ""
-    var ms = at - root.nowMs
-    if (ms <= 0) return "reset due"
-    var mins = Math.max(1, Math.round(ms / 60000))
-    if (mins < 60) return "in " + mins + "m"
-    var hours = Math.floor(mins / 60)
-    if (hours < 48) return "in " + hours + "h " + (mins % 60) + "m"
-    return "in " + Math.floor(hours / 24) + "d " + (hours % 24) + "h"
+    if (at <= root.nowMs) return "reset due"
+
+    var when = new Date(at)
+    var now = new Date(root.nowMs)
+    var sameDay = when.getFullYear() === now.getFullYear()
+      && when.getMonth() === now.getMonth() && when.getDate() === now.getDate()
+    if (sameDay) return "resets " + Qt.formatDateTime(when, "HH:mm")
+    return "resets " + Qt.formatDateTime(when, "d MMM HH:mm")
   }
 
   function tokenText(value) {
