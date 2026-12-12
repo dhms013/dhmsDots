@@ -481,14 +481,19 @@ Panel {
   }
 
   IpcHandler {
+    enabled: root.ipcSettled && root.panelIpcOwner
     target: root.ipcTarget
 
-    function open(): void { root.openFromHotkey() }
-    function close(): void { root.close() }
-    function show(): void { root.openFromHotkey() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
-    function edit(): void { root.openFromHotkey(); root.startEditingLocation() }
+    function open(): void { root.ipcPanel().open() }
+    function close(): void { root.ipcPanel().close() }
+    function show(): void { root.ipcPanel().open() }
+    function hide(): void { root.ipcPanel().close() }
+    function toggle(): void { root.ipcTogglePanel() }
+    function edit(): void {
+      var panel = root.ipcPanel()
+      panel.open()
+      if (typeof panel.startEditingLocation === "function") panel.startEditingLocation()
+    }
   }
 
   KeyboardPanel {

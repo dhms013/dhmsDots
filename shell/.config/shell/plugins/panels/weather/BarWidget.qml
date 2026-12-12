@@ -37,6 +37,10 @@ BarWidget {
     if (panelLoader.item && panelLoader.item.close) panelLoader.item.close()
   }
 
+  function startEditingLocation() {
+    if (panelLoader.item && panelLoader.item.startEditingLocation) panelLoader.item.startEditingLocation()
+  }
+
   // Forwarded so this widget can stand in for the panel as the bar's popout
   // identity: Bar.requestPopout prefers closeForPopoutSwitch over close, and
   // KeyboardPanel reads popoutSwitchClosing back off its owner.

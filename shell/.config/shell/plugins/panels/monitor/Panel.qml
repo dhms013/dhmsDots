@@ -225,15 +225,16 @@ Panel {
   }
 
   IpcHandler {
+    enabled: root.ipcSettled && root.panelIpcOwner
     target: "dhms.monitor"
 
     function brightness(percent: string): string { return root.brightnessIpc(percent) }
     function state(): string { return root.stateIpc() }
-    function open() { root.open() }
-    function close() { root.close() }
-    function toggle() { root.toggle() }
-    function show() { root.open() }
-    function hide() { root.close() }
+    function open() { root.ipcPanel().open() }
+    function close() { root.ipcPanel().close() }
+    function toggle() { root.ipcTogglePanel() }
+    function show() { root.ipcPanel().open() }
+    function hide() { root.ipcPanel().close() }
   }
 
   function refresh() {

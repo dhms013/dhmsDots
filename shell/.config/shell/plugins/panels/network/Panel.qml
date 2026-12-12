@@ -972,24 +972,26 @@ Panel {
     Component.onCompleted: refresh()
 
     IpcHandler {
+        enabled: root.ipcSettled && root.panelIpcOwner
+
         function open() {
-            root.open();
+            root.ipcPanel().open();
         }
 
         function close() {
-            root.close();
+            root.ipcPanel().close();
         }
 
         function show() {
-            root.open();
+            root.ipcPanel().open();
         }
 
         function hide() {
-            root.close();
+            root.ipcPanel().close();
         }
 
         function toggle() {
-            root.toggle();
+            root.ipcTogglePanel();
         }
 
         function toggleNetwork() {

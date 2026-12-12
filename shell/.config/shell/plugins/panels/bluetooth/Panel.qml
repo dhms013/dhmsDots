@@ -661,13 +661,14 @@ Panel {
   }
 
   IpcHandler {
+    enabled: root.ipcSettled && root.panelIpcOwner
     target: "dhms.bluetooth"
 
-    function open() { root.open() }
-    function close() { root.close() }
-    function show() { root.open() }
-    function hide() { root.close() }
-    function toggle() { root.toggle() }
+    function open(): void { root.ipcPanel().open() }
+    function close(): void { root.ipcPanel().close() }
+    function show(): void { root.ipcPanel().open() }
+    function hide(): void { root.ipcPanel().close() }
+    function toggle(): void { root.ipcTogglePanel() }
     function toggleBluetooth() { root.toggleBluetooth() }
   }
 

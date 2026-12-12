@@ -25,6 +25,7 @@ BarWidget {
   implicitHeight: button.implicitHeight
 
   IpcHandler {
+    enabled: root.ipcSettled && root.ipcOwner
     target: "dhms.system-update"
 
     function refresh(): void {

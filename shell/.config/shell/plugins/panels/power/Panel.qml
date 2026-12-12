@@ -178,13 +178,14 @@ Panel {
   }
 
   IpcHandler {
+    enabled: root.ipcSettled && root.panelIpcOwner
     target: "dhms.power"
 
-    function open() { root.open() }
-    function close() { root.close() }
-    function show() { root.open() }
-    function hide() { root.close() }
-    function toggle() { root.toggle() }
+    function open() { root.ipcPanel().open() }
+    function close() { root.ipcPanel().close() }
+    function show() { root.ipcPanel().open() }
+    function hide() { root.ipcPanel().close() }
+    function toggle() { root.ipcTogglePanel() }
     function togglePercentage() { root.togglePercentage() }
   }
 

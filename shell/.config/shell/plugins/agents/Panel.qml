@@ -150,15 +150,20 @@ Panel {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
+  // Bar panels are instantiated per monitor; the base class elects one owner
+  // for the IPC target and routes lifecycle calls to the focused monitor.
+  function refreshUsage() { usage.refresh() }
+
   IpcHandler {
+    enabled: root.ipcSettled && root.panelIpcOwner
     target: root.ipcTarget
 
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
-    function refresh(): string { usage.refresh(); return "ok" }
+    function open(): void { root.ipcPanel().open() }
+    function close(): void { root.ipcPanel().close() }
+    function show(): void { root.ipcPanel().open() }
+    function hide(): void { root.ipcPanel().close() }
+    function toggle(): void { root.ipcTogglePanel() }
+    function refresh(): string { root.refreshUsage(); return "ok" }
   }
 
   BarIconButton {

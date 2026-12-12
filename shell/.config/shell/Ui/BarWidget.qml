@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 
 // Base item every bar widget extends. Codifies the three properties the
@@ -41,5 +42,49 @@ Item {
   function setting(name, fallback) {
     var value = settings ? settings[name] : undefined
     return value === undefined || value === null ? fallback : value
+  }
+
+  // IPC targets allow a single handler, but a bar widget exists once per
+  // monitor, so every copy claiming its widget's target leaves only the first
+  // one answering. Elect the primary screen's copy as owner and let it relay
+  // to the focused monitor's copy, matching how shell.summon routes.
+  readonly property string ipcScreenName: {
+    var window = root.QsWindow.window
+    var screen = window ? window.screen : null
+    return screen ? String(screen.name || "") : ""
+  }
+  readonly property bool ipcOwner: {
+    var screens = Quickshell.screens || []
+    if (screens.length < 2) return true
+    // Attached to a surface but the window is not resolved yet: stay silent
+    // rather than race the other monitors for the target.
+    if (root.ipcScreenName === "") return false
+    return String(screens[0].name || "") === root.ipcScreenName
+  }
+
+  // `bar` is injected a tick after construction, so ownership is not knowable
+  // on the first event-loop turns. Hold the handler back briefly instead of
+  // letting two monitors race for the same target at startup.
+  property bool ipcSettled: false
+
+  Timer {
+    interval: 50
+    running: true
+    onTriggered: root.ipcSettled = true
+  }
+
+  // The copy on the focused monitor, which is where a keyboard-summoned panel
+  // belongs. Falls back to this copy outside a bar.
+  function ipcPanel() {
+    var target = bar && typeof bar.findPanelWidget === "function" ? bar.findPanelWidget(moduleName) : null
+    return target || root
+  }
+
+  // The bar's routing target may be a wrapper around the panel, so drive the
+  // lifecycle through opened/open/close rather than assuming toggle().
+  function ipcTogglePanel() {
+    var target = root.ipcPanel()
+    if (target.opened === true) target.close()
+    else target.open()
   }
 }

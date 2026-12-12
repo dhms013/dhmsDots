@@ -167,6 +167,7 @@ BarWidget {
     : Math.max(activeHorizontalBlock.implicitHeight, inactiveHorizontalArea.implicitHeight)
 
   IpcHandler {
+    enabled: root.ipcSettled && root.ipcOwner
     target: "dhms.indicators"
 
     function refresh(): void {
