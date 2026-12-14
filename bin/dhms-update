@@ -7,13 +7,24 @@
 # dhms:examples=dhms-update log
 # dhms:requires-sudo=true
 
-set -e
-
 DOTFILES="$HOME/.dhmsDots"
 CURRENT_BRANCH=$(git -C "$DOTFILES" rev-parse --abbrev-ref HEAD)
 MAIN_BRANCH="main"
 RESTORE_BRANCH=false
 NVIDIA_MODULE=$(find /usr/lib/modules/"$(uname -r)" -name "nvidia.ko*" 2>/dev/null | head -1)
+
+# Shared with pkg-update (bin/pkg-update writes it). Deliberately /tmp: it is
+# a per-run report, not state worth keeping across reboots.
+RESULT="${TMPDIR:-/tmp}/dhms-pkg-update.tsv"
+
+# No `set -e`: a failed step must never abort the rest of the update. Steps
+# record their failure here and the run still ends with a full summary.
+FAILED_STEPS=()
+
+record_failure() {
+  gum log --level warn "$1 failed, continuing"
+  FAILED_STEPS+=("$1")
+}
 
 input_password() {
   if ! sudo-keep; then
@@ -39,10 +50,13 @@ git_check_branch() {
   if [ "$CURRENT_BRANCH" = "$MAIN_BRANCH" ]; then
     # Already on main: git forbids fetching into the checked-out branch,
     # so fast-forward via the remote-tracking ref instead.
-    git -C "$DOTFILES" fetch origin
-    git -C "$DOTFILES" merge --ff-only "origin/$MAIN_BRANCH"
+    if ! git -C "$DOTFILES" fetch origin; then
+      record_failure "git fetch"
+    elif ! git -C "$DOTFILES" merge --ff-only "origin/$MAIN_BRANCH"; then
+      record_failure "git fast-forward"
+    fi
   else
-    git -C "$DOTFILES" fetch origin "$MAIN_BRANCH":"$MAIN_BRANCH"
+    git -C "$DOTFILES" fetch origin "$MAIN_BRANCH":"$MAIN_BRANCH" || record_failure "git fetch"
   fi
 
   if [ "$RESTORE_BRANCH" = true ]; then
@@ -56,8 +70,10 @@ git_check_branch() {
     fi
   fi
 
-  git -C "$DOTFILES" checkout -q "$MAIN_BRANCH"
-  if [ "$HAS_STASH" = true ]; then
+  if ! git -C "$DOTFILES" checkout -q "$MAIN_BRANCH"; then
+    # Popping the stash onto the wrong branch would be worse than leaving it.
+    record_failure "git checkout $MAIN_BRANCH"
+  elif [ "$HAS_STASH" = true ]; then
     # On conflict: leave the stash INTACT and finish. The stash holds the
     # user's only copy of their local changes — never overwrite or drop it
     # from a script. Manual recovery: `git stash pop` (or `git stash show -p`).
@@ -74,11 +90,32 @@ git_check_branch() {
 
 git_restore() {
   if [ "$RESTORE_BRANCH" = true ]; then
-    git -C "$DOTFILES" checkout "$CURRENT_BRANCH"
+    git -C "$DOTFILES" checkout "$CURRENT_BRANCH" || record_failure "git branch restore"
   fi
 }
 
+has_failed_packages() {
+  grep -q '^fail' "$RESULT" 2>/dev/null
+}
+
 show_update_log() {
+  if [ -f "$RESULT" ]; then
+    if [ ! -s "$RESULT" ]; then
+      gum log --level info "No packages needed upgrading."
+      return
+    fi
+    local status pkg old new
+    gum style --border normal --padding "0 2" "Package update summary"
+    while IFS=$'\t' read -r status pkg old new; do
+      case "$status" in
+      ok) gum log --level info "$pkg: $old → $new" ;;
+      fail) gum log --level error "$pkg: failed to update (still $old)" ;;
+      esac
+    done <"$RESULT"
+    return
+  fi
+
+  # Fallback for runs that predate the result file (or a cleaned /tmp).
   local start_line
   start_line=$(grep -n "starting full system upgrade" /var/log/pacman.log | tail -1 | cut -d: -f1)
 
@@ -134,8 +171,12 @@ post_update() {
       reboot --no-wall
     fi
   else
-    dhms-shell -q dhms.system-update refresh
-    dhms-notification-send "Update finished"
+    dhms-shell -q dhms.system-update refresh || true
+    if ((${#FAILED_STEPS[@]} > 0)) || has_failed_packages; then
+      dhms-notification-send "Update finished with failures" || true
+    else
+      dhms-notification-send "Update finished" || true
+    fi
   fi
 }
 
@@ -152,17 +193,24 @@ input_password
 git_check_branch
 
 echo -e "\033[38;2;0;204;119mUpdating dhmsDots\033[0m"
-keyrings
-{ pkg-update; } || echo -e "\033[0;31mPackage update failed, continuing...\033[0m"
-{ frmwr-updt; } || echo -e "\033[0;31mFirmware update failed, continuing...\033[0m"
-
-{ migrate-run; } || echo -e "\033[0;31mMigrate-run failed, continuing...\033[0m"
-pkg-check-orphan
-sudo updatedb
+keyrings || record_failure "keyrings"
+pkg-update || record_failure "package update"
+frmwr-updt || record_failure "firmware update"
+migrate-run || record_failure "migrations"
+pkg-check-orphan || record_failure "orphan check"
+sudo updatedb || record_failure "updatedb"
 
 git_restore
-hyprctl reload
+hyprctl reload || record_failure "hyprctl reload"
 
 post_update
+
+if ((${#FAILED_STEPS[@]} > 0)); then
+  gum log --level warn "Steps that failed: ${FAILED_STEPS[*]}"
+fi
+
+if ((${#FAILED_STEPS[@]} > 0)) || has_failed_packages; then
+  exit 1
+fi
 
 hyprctl dispatch tagwindow -- -noidle &>/dev/null || true

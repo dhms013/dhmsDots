@@ -3,12 +3,25 @@
 # dhms:summary=Upgrade official-repo and AUR packages, pinning blackarch/omarchy packages out of the repo upgrade when the AUR also ships them
 # dhms:requires-sudo=true
 
-set -euo pipefail
+# Upgrade official-repo and AUR packages. A repo upgrade is one atomic
+# transaction, so a single bad package (failed download, file conflict, broken
+# build) would otherwise roll back every other upgrade. This retries the
+# transaction, then bisects the pending list until the offender is isolated,
+# so the remaining packages still install. Foreign (AUR-installed) packages
+# that blackarch/omarchy also ship are pinned out of the repo upgrade when the
+# AUR version is strictly newer, so the AUR phase updates them instead of the
+# repo trampling them.
+#
+# Per-package results are written to $RESULT for `dhms-update` to summarise.
+# Success means the installed version actually changed — not a scraped log
+# line — so download failures and broken AUR builds are reported the same way.
 
-# Upgrade official-repo and AUR packages. Foreign (AUR-installed) packages that
-# blackarch/omarchy also ship are pinned out of the repo upgrade when the AUR
-# version is strictly newer, so the AUR phase updates them instead of the repo
-# trampling them.
+set -uo pipefail
+
+# Per-run scratch file, read by `dhms-update` for its end-of-run summary.
+# Cleared up front so a killed run can't leave a stale summary behind.
+RESULT="${TMPDIR:-/tmp}/dhms-pkg-update.tsv"
+rm -f "$RESULT"
 
 echo -e "\033[38;2;0;204;119mUpdating packages\033[0m"
 
@@ -44,7 +57,7 @@ if [ "${#cands[@]}" -gt 0 ]; then
     done
 
     local_version() {
-      pacman -Q "$1" 2>/dev/null | awk '{print $2}' || true
+      pacman -Q "$1" 2>/dev/null | awk '{print $2}'
     }
 
     if [ "$AUR_OK" -eq 0 ]; then
@@ -70,9 +83,133 @@ if [ "${#cands[@]}" -gt 0 ]; then
     fi
 fi
 
+declare -A pinned_set=()
 if [ -n "$PIN" ]; then
-  sudo pacman -Syu --noconfirm --ignore="$PIN"
-  paru -Sua --noconfirm --cleanafter
-else
-  paru -Syyu --noconfirm --cleanafter
+  IFS=, read -ra pin_list <<<"$PIN"
+  for pkg in "${pin_list[@]}"; do
+    [ -n "$pkg" ] && pinned_set["$pkg"]=1
+  done
+fi
+
+# --- sync + accounting baseline ------------------------------------------
+gum log --level info "Syncing package databases"
+sudo pacman -Sy --noconfirm ||
+  gum log --level warn "pacman -Sy failed, upgrading against the current sync databases"
+
+SNAP_BEFORE=$(mktemp)
+TMP_RESULT=$(mktemp)
+trap 'rm -f "$SNAP_BEFORE" "$TMP_RESULT"' EXIT
+
+pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_BEFORE"
+
+# Everything that is upgradable before the run: repo upgrades plus AUR ones.
+# paru -Qua hits the AUR RPC, so cap it and treat a miss as "no AUR data".
+CAND=$(mktemp)
+{
+  pacman -Qu 2>/dev/null
+  timeout 30 paru -Qua 2>/dev/null
+} | awk '{print $1}' | sort -u >"$CAND"
+
+# Upgrade one subset. The whole subset is attempted first (fast path, keeps
+# co-dependent upgrades together); on failure it is halved until the package(s)
+# that actually fail are isolated, so the rest still installs.
+upgrade_batch() {
+  local -a batch=()
+  local -A pending=()
+  local pkg
+  while IFS= read -r pkg; do pending["$pkg"]=1; done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
+  for pkg in "$@"; do
+    # Skip anything a sibling batch already upgraded (pulled in as a dep).
+    [ -n "${pending[$pkg]:-}" ] && batch+=("$pkg")
+  done
+  ((${#batch[@]} > 0)) || return 0
+
+  if sudo pacman -S --noconfirm "${batch[@]}"; then
+    return 0
+  fi
+
+  if ((${#batch[@]} == 1)); then
+    gum log --level error "Could not upgrade ${batch[0]}"
+    return 1
+  fi
+
+  local mid=$((${#batch[@]} / 2))
+  gum log --level warn "${#batch[@]} packages failed as a batch, splitting to isolate the offender"
+  upgrade_batch "${batch[@]:0:mid}"
+  upgrade_batch "${batch[@]:mid}"
+}
+
+# --- repo upgrade --------------------------------------------------------
+repo_args=(-Su --noconfirm)
+[ -n "$PIN" ] && repo_args+=(--ignore="$PIN")
+
+repo_ok=false
+for attempt in 1 2 3; do
+  if sudo pacman "${repo_args[@]}"; then
+    repo_ok=true
+    break
+  fi
+  if ((attempt < 3)); then
+    gum log --level warn "Repo upgrade failed (attempt $attempt/3), retrying"
+    sleep 5
+  fi
+done
+
+if [ "$repo_ok" = false ]; then
+  gum log --level warn "Repo upgrade keeps failing; isolating the package(s) responsible so the rest can install"
+  targets=()
+  while IFS= read -r pkg; do
+    [ -n "$pkg" ] || continue
+    [ -n "${pinned_set[$pkg]:-}" ] && continue
+    targets+=("$pkg")
+  done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
+
+  if [ "${#targets[@]}" -gt 0 ]; then
+    upgrade_batch "${targets[@]}"
+  else
+    gum log --level error "Nothing to bisect — the repo upgrade failure is not package-specific"
+  fi
+fi
+
+# --- AUR upgrade ---------------------------------------------------------
+# Never skipped, even when the repo phase failed. --nobatchinstall installs
+# each build as it finishes and --nofailfast keeps going after a broken build.
+gum log --level info "Upgrading AUR packages"
+paru -Sua --noconfirm --cleanafter --nobatchinstall --nofailfast ||
+  gum log --level warn "Some AUR packages failed to upgrade, continuing"
+
+# --- per-package result --------------------------------------------------
+SNAP_AFTER=$(mktemp)
+trap 'rm -f "$SNAP_BEFORE" "$SNAP_AFTER" "$TMP_RESULT" "$CAND"' EXIT
+pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_AFTER"
+
+declare -A old_ver=() new_ver=()
+while IFS=$'\t' read -r name ver; do old_ver["$name"]=$ver; done <"$SNAP_BEFORE"
+while IFS=$'\t' read -r name ver; do new_ver["$name"]=$ver; done <"$SNAP_AFTER"
+
+: >"$TMP_RESULT"
+ok_count=0
+fail_count=0
+failed_names=()
+while IFS= read -r name; do
+  [ -n "$name" ] || continue
+  old=${old_ver[$name]:-}
+  new=${new_ver[$name]:-}
+  if [ -n "$old" ] && [ -n "$new" ] && [ "$old" != "$new" ]; then
+    printf 'ok\t%s\t%s\t%s\n' "$name" "$old" "$new" >>"$TMP_RESULT"
+    ok_count=$((ok_count + 1))
+  else
+    printf 'fail\t%s\t%s\t%s\n' "$name" "$old" "${new:-missing}" >>"$TMP_RESULT"
+    fail_count=$((fail_count + 1))
+    failed_names+=("$name")
+  fi
+done <"$CAND"
+mv -f "$TMP_RESULT" "$RESULT"
+
+if ((ok_count > 0)); then
+  gum log --level info "$ok_count package(s) upgraded"
+fi
+if ((fail_count > 0)); then
+  gum log --level error "$fail_count package(s) failed to upgrade: ${failed_names[*]}"
+  exit 1
 fi

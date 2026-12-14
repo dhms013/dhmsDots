@@ -17,7 +17,7 @@ OMARCHY_KEY=40DFB630FF42BCFFB047046CF0134EE680CAC571
 normalize_omarchy_siglevel() {
   local conf=/etc/pacman.conf
   [[ -f $conf ]] || return 0
-  if sed -n '/^\[omarchy\]/,/^\[/p' "$conf" 2>/dev/null | grep -q '^SigLevel = '; then
+  if grep -q '^SigLevel = ' < <(sed -n '/^\[omarchy\]/,/^\[/p' "$conf" 2>/dev/null); then
     gum log --level warn "Removing per-repo SigLevel from [omarchy] (mirror has no omarchy.db.sig)"
     sudo cp "$conf" "$conf.bak.$(date +%Y%m%d-%H%M%S)"
     sudo sed -i '/^\[omarchy\]/,/^\[/{/^SigLevel = /d}' "$conf"
@@ -34,10 +34,41 @@ fi
 sudo pacman-key --lsign-key "$OMARCHY_KEY" >/dev/null 2>&1 || true
 normalize_omarchy_siglevel
 
+# A captive portal or proxy can answer a .db.sig request with an HTML login
+# page (HTTP 200). pacman caches it, considers a signature "present", and then
+# rejects every database with "GPGME error: No data" / "invalid or corrupted
+# database (PGP signature)". It never re-fetches the file because the mirrors
+# may not publish .db.sig at all, so the poisoned copy sticks forever. A real
+# OpenPGP packet starts with a byte >= 0x80; anything else is not a signature.
+clear_broken_db_sigs() {
+  local sig first names=""
+  local -a broken=()
+  for sig in /var/lib/pacman/sync/*.db.sig; do
+    [[ -e $sig ]] || continue
+    first=$(od -An -tu1 -N1 "$sig" | tr -d '[:space:]')
+    if [[ -z $first || $first -lt 128 ]]; then
+      broken+=("$sig")
+      names+=" ${sig##*/}"
+    fi
+  done
+  ((${#broken[@]} > 0)) || return 0
+  gum log --level warn "Removing non-OpenPGP database signature(s):$names"
+  sudo rm -f "${broken[@]}"
+}
+
+sync_databases() {
+  if sudo pacman -Sy --noconfirm; then
+    return 0
+  fi
+  gum log --level warn "pacman -Sy failed, clearing cached database signatures and retrying once"
+  clear_broken_db_sigs
+  sudo pacman -Sy --noconfirm
+}
+
 # Ensure we have the latest archlinux-keyring, maintainer keys might have changed
 gum log --level info "Update Arch signing keys"
 
-sudo pacman -Sy --noconfirm
+sync_databases
 
 installed=$(pacman -Q archlinux-keyring 2>/dev/null | cut -d' ' -f2)
 available=$(pacman -Si archlinux-keyring 2>/dev/null | sed -n 's/^Version *: //p')
