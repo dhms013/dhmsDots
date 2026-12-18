@@ -1,0 +1,409 @@
+#!/bin/bash
+
+# dhms:summary=Monitor network stability with live checks and a final table
+# dhms:group=network
+# dhms:args=<duration>
+# dhms:examples=network-check 3m | network-check 180
+
+set -euo pipefail
+
+probe_ip=1.1.1.1
+google_ip=8.8.8.8
+http_url="https://speed.cloudflare.com/__down?bytes=1000"
+sample_interval=10
+
+target_names=()
+target_hosts=()
+
+usage() {
+  echo "Usage: network-check <duration> (e.g. 30, 30s, 3m)" >&2
+}
+
+parse_duration() {
+  local value=${1:-}
+  local amount unit
+
+  if [[ ! $value =~ ^([0-9]+)([smh]?)$ ]]; then
+    usage
+    exit 2
+  fi
+
+  amount=${BASH_REMATCH[1]}
+  unit=${BASH_REMATCH[2]}
+
+  case "$unit" in
+    "" | s) duration=$amount ;;
+    m) duration=$((amount * 60)) ;;
+    h) duration=$((amount * 3600)) ;;
+  esac
+
+  if ((duration < 1)); then
+    usage
+    exit 2
+  fi
+}
+
+route_value() {
+  local key=$1
+  awk -v key="$key" '{ for (i = 1; i <= NF; i++) if ($i == key) { print $(i + 1); exit } }'
+}
+
+counter() {
+  local path=$1
+  [[ -r $path ]] && cat "$path" || echo 0
+}
+
+format_ms() {
+  local value=${1:-}
+  if [[ -z $value ]]; then
+    printf -- '-'
+  else
+    printf '%.1f' "$value"
+  fi
+}
+
+format_s() {
+  local value=${1:-}
+  if [[ -z $value ]]; then
+    printf -- '-'
+  else
+    printf '%.3f' "$value"
+  fi
+}
+
+ping_progress() {
+  awk '
+    /icmp_seq=/ && /time[=<]/ {
+      n++
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^time=/) last = substr($i, 6)
+        else if ($i ~ /^time</) last = substr($i, 6)
+      }
+    }
+    END { printf "%d %s\n", n, last }
+  ' "$1"
+}
+
+values_for() {
+  local file=$1 key=$2
+  awk -v key="$key" '
+    {
+      for (i = 1; i <= NF; i++) {
+        if (index($i, key "=") == 1) {
+          value = substr($i, length(key) + 2)
+          gsub(/,$/, "", value)
+          print value
+        }
+      }
+    }
+  ' "$file" | sort -n
+}
+
+count_key() {
+  awk -v key="$1" -v want="$2" '
+    {
+      for (i = 1; i <= NF; i++) {
+        if (index($i, key "=") == 1) {
+          value = substr($i, length(key) + 2)
+          gsub(/,$/, "", value)
+          if (value == want) n++
+        }
+      }
+    }
+    END { print n + 0 }
+  ' "$3"
+}
+
+stats_for() {
+  local key=$1 file=$2
+  local -a values=()
+  local n
+
+  mapfile -t values < <(values_for "$file" "$key")
+  n=${#values[@]}
+
+  if ((n == 0)); then
+    printf -- '- - - - - 0\n'
+    return
+  fi
+
+  stat_min=${values[0]}
+  stat_max=${values[$((n - 1))]}
+  stat_p50=${values[$(((n * 50) / 100))]}
+  stat_p95=${values[$(((n * 95) / 100))]}
+  stat_avg=$(awk 'BEGIN { sum = 0 } { sum += $1 } END { printf "%.6f", sum / NR }' <<<"$(printf '%s\n' "${values[@]}")")
+  stat_n=$n
+}
+
+ping_row() {
+  local name=$1 host=$2 file=$3
+  local tx rx loss min avg max mdev
+  local -a times=()
+  local n p50 p95
+
+  read -r tx rx loss min avg max mdev < <(awk '
+    /packets transmitted/ { tx = $1 }
+    /received,/ && /packet loss/ { rx = $4; loss = $6 }
+    /rtt min\/avg\/max\/mdev/ {
+      split($4, parts, "/")
+      min = parts[1]; avg = parts[2]; max = parts[3]; mdev = parts[4]
+    }
+    END { printf "%s %s %s %s %s %s %s\n", tx, rx, loss, min, avg, max, mdev }
+  ' "$file")
+
+  mapfile -t times < <(grep -oE 'time[=<][0-9.]+' "$file" | sed 's/^time[=<]//' | sort -n)
+  n=${#times[@]}
+  p50=""
+  p95=""
+  if ((n > 0)); then
+    p50=${times[$(((n * 50) / 100))]}
+    p95=${times[$(((n * 95) / 100))]}
+  fi
+
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    "ping" "$name ($host)" "$rx" "$loss" \
+    "$(format_ms "$p50")" "$(format_ms "$p95")" \
+    "$(format_ms "$min")" "$(format_ms "$avg")" "$(format_ms "$max")" \
+    "mdev $(format_ms "$mdev") tx=$tx"
+}
+
+sample_services() {
+  local elapsed=$1
+  local rand_host="probe-${elapsed}-${RANDOM}.invalid"
+  local start_ns end_ns nx_ms cached_ms nx_rc cached_rc
+  local curl_line
+
+  start_ns=$(date +%s%N)
+  if getent hosts "$rand_host" >/dev/null 2>&1; then
+    nx_rc=0
+  else
+    nx_rc=$?
+  fi
+  end_ns=$(date +%s%N)
+  nx_ms=$(((end_ns - start_ns) / 1000000))
+
+  start_ns=$(date +%s%N)
+  if getent hosts cloudflare.com >/dev/null 2>&1; then
+    cached_rc=0
+  else
+    cached_rc=$?
+  fi
+  end_ns=$(date +%s%N)
+  cached_ms=$(((end_ns - start_ns) / 1000000))
+
+  printf '%s nx_rc=%s nx_ms=%s cached_rc=%s cached_ms=%s\n' \
+    "$elapsed" "$nx_rc" "$nx_ms" "$cached_rc" "$cached_ms" >>"$dns_file"
+
+  curl_line=$(curl -sS -o /dev/null --max-time 5 \
+    -w 'code=%{http_code} total=%{time_total} dns=%{time_namelookup} connect=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer}' \
+    "$http_url" 2>/dev/null || true)
+  printf '%s %s\n' "$elapsed" "${curl_line:-code=000}" >>"$http_file"
+}
+
+live_line() {
+  local elapsed=$1
+  local i count last
+
+  printf '%3ds ' "$elapsed"
+  for i in "${!target_names[@]}"; do
+    read -r count last < <(ping_progress "${ping_files[$i]}")
+    printf '%-14s %s/%s ' "${target_names[$i]}" "${last:--}" "$count"
+  done
+  printf '\n'
+}
+
+cleanup() {
+  local pid
+  for pid in "${ping_pids[@]}"; do
+    [[ -n $pid ]] || continue
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  [[ -n ${tmpdir:-} ]] && rm -rf "$tmpdir"
+}
+
+parse_duration "${1:-}"
+shift
+(($# == 0)) || { usage; exit 2; }
+
+for command in ping curl getent ip awk sort sed; do
+  if ! dhms-cmd-present "$command"; then
+    echo "$command is required" >&2
+    exit 1
+  fi
+done
+
+route=$(ip route get "$probe_ip" 2>/dev/null || true)
+iface=$(route_value dev <<<"$route")
+gateway=$(route_value via <<<"$route")
+
+if [[ -z $iface ]]; then
+  echo "No active route to $probe_ip" >&2
+  exit 1
+fi
+
+if [[ -n $gateway ]]; then
+  target_names+=("gateway")
+  target_hosts+=("$gateway")
+fi
+# A fixed Cloudflare edge address keeps the ICMP row independent of whichever
+# anycast edge cloudflare.com resolves to; the HTTPS row still exercises DNS.
+target_names+=("cf-dns" "google" "cf-edge")
+target_hosts+=("$probe_ip" "$google_ip" "104.16.133.229")
+
+tmpdir=$(mktemp -d)
+trap cleanup EXIT
+trap 'exit 143' TERM INT
+
+ping_files=()
+ping_pids=()
+for i in "${!target_hosts[@]}"; do
+  file="$tmpdir/ping.$i"
+  ping_files+=("$file")
+  ping -n -i 1 -c "$duration" "${target_hosts[$i]}" >"$file" 2>&1 &
+  ping_pids+=("$!")
+done
+
+dns_file="$tmpdir/dns"
+http_file="$tmpdir/http"
+table_file="$tmpdir/table"
+
+rx_bytes_path="/sys/class/net/$iface/statistics/rx_bytes"
+tx_bytes_path="/sys/class/net/$iface/statistics/tx_bytes"
+rx_drop_path="/sys/class/net/$iface/statistics/rx_dropped"
+tx_drop_path="/sys/class/net/$iface/statistics/tx_dropped"
+rx_errors_path="/sys/class/net/$iface/statistics/rx_errors"
+tx_errors_path="/sys/class/net/$iface/statistics/tx_errors"
+
+rx_bytes_start=$(counter "$rx_bytes_path")
+tx_bytes_start=$(counter "$tx_bytes_path")
+rx_drop_start=$(counter "$rx_drop_path")
+tx_drop_start=$(counter "$tx_drop_path")
+rx_errors_start=$(counter "$rx_errors_path")
+tx_errors_start=$(counter "$tx_errors_path")
+
+link_start=""
+wifi_start=""
+if dhms-cmd-present iw; then
+  link_start=$(iw dev "$iface" link 2>/dev/null || true)
+  wifi_start=$(iw dev "$iface" station dump 2>/dev/null || true)
+fi
+
+printf 'network-check %ss | iface=%s gateway=%s | targets=' "$duration" "$iface" "${gateway:--}"
+printf '%s ' "${target_hosts[@]}"
+printf '\n'
+
+if ((duration < sample_interval)); then
+  sample_interval=$duration
+fi
+
+start_seconds=$SECONDS
+deadline=$((start_seconds + duration))
+next_sample=$start_seconds
+
+sample_services 0
+live_line 0
+
+while ((SECONDS < deadline)); do
+  sleep 1
+  elapsed=$((SECONDS - start_seconds))
+
+  if ((SECONDS >= next_sample)); then
+    sample_services "$elapsed"
+    next_sample=$((SECONDS + sample_interval))
+  fi
+
+  live_line "$elapsed"
+done
+
+for pid in "${ping_pids[@]}"; do
+  wait "$pid" 2>/dev/null || true
+done
+
+rx_bytes_end=$(counter "$rx_bytes_path")
+tx_bytes_end=$(counter "$tx_bytes_path")
+rx_drop_end=$(counter "$rx_drop_path")
+tx_drop_end=$(counter "$tx_drop_path")
+rx_errors_end=$(counter "$rx_errors_path")
+tx_errors_end=$(counter "$tx_errors_path")
+
+link_end=""
+wifi_end=""
+if dhms-cmd-present iw; then
+  link_end=$(iw dev "$iface" link 2>/dev/null || true)
+  wifi_end=$(iw dev "$iface" station dump 2>/dev/null || true)
+fi
+
+{
+  printf 'network-check: %ss on %s (gateway %s)\n\n' "$duration" "$iface" "${gateway:--}"
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    CHECK TARGET N LOSS_ERR P50 P95 MIN AVG MAX NOTE
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    -------- ---------------------------- ------ --------- -------- -------- -------- -------- -------- ----
+
+  for i in "${!target_hosts[@]}"; do
+    ping_row "${target_names[$i]}" "${target_hosts[$i]}" "${ping_files[$i]}"
+  done
+
+  stats_for cached_ms "$dns_file"
+  cached_ok=$(count_key cached_rc 0 "$dns_file")
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    "dns" "cached cloudflare.com" "$stat_n" "$((stat_n - cached_ok))/$stat_n" \
+    "$(format_ms "$stat_p50")" "$(format_ms "$stat_p95")" \
+    "$(format_ms "$stat_min")" "$(format_ms "$stat_avg")" "$(format_ms "$stat_max")" \
+    "rc0=$cached_ok/$stat_n"
+
+  stats_for nx_ms "$dns_file"
+  nx_ok=$(count_key nx_rc 2 "$dns_file")
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    "dns" "random .invalid (NXDOMAIN)" "$stat_n" "$((stat_n - nx_ok))/$stat_n" \
+    "$(format_ms "$stat_p50")" "$(format_ms "$stat_p95")" \
+    "$(format_ms "$stat_min")" "$(format_ms "$stat_avg")" "$(format_ms "$stat_max")" \
+    "rc2=$nx_ok/$stat_n expected"
+
+  http_samples=$(wc -l <"$http_file")
+  http_ok=$(count_key code 200 "$http_file")
+  stats_for total "$http_file"
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    "https" "cloudflare total" "$http_samples" "$((http_samples - http_ok))/$http_samples" \
+    "$(format_s "$stat_p50")" "$(format_s "$stat_p95")" \
+    "$(format_s "$stat_min")" "$(format_s "$stat_avg")" "$(format_s "$stat_max")" \
+    "seconds 200=$http_ok/$http_samples"
+
+  stats_for ttfb "$http_file"
+  printf '%-9s %-28s %6s %9s %8s %8s %8s %8s %8s %s\n' \
+    "https" "cloudflare ttfb" "$http_samples" "$((http_samples - http_ok))/$http_samples" \
+    "$(format_s "$stat_p50")" "$(format_s "$stat_p95")" \
+    "$(format_s "$stat_min")" "$(format_s "$stat_avg")" "$(format_s "$stat_max")" \
+    "seconds 200=$http_ok/$http_samples"
+
+  printf '\n'
+  printf 'counters: rx_bytes=+%s tx_bytes=+%s rx_drop=+%s tx_drop=+%s rx_err=+%s tx_err=+%s\n' \
+    "$((rx_bytes_end - rx_bytes_start))" "$((tx_bytes_end - tx_bytes_start))" \
+    "$((rx_drop_end - rx_drop_start))" "$((tx_drop_end - tx_drop_start))" \
+    "$((rx_errors_end - rx_errors_start))" "$((tx_errors_end - tx_errors_start))"
+
+  if [[ -n $link_start && -n $link_end ]]; then
+    printf 'wifi: signal=%s -> %s dbm tx_bitrate=%s -> %s rx_bitrate=%s -> %s\n' \
+      "$(awk '/signal:/ { print $2; exit }' <<<"$link_start")" \
+      "$(awk '/signal:/ { print $2; exit }' <<<"$link_end")" \
+      "$(awk '/tx bitrate:/ { print $3, $4; exit }' <<<"$link_start")" \
+      "$(awk '/tx bitrate:/ { print $3, $4; exit }' <<<"$link_end")" \
+      "$(awk '/rx bitrate:/ { print $3, $4; exit }' <<<"$link_start")" \
+      "$(awk '/rx bitrate:/ { print $3, $4; exit }' <<<"$link_end")"
+  fi
+
+  if [[ -n $wifi_start && -n $wifi_end ]]; then
+    printf 'wifi: retries=+%s failed=+%s drop_misc=+%s beacon_loss=+%s\n' \
+      "$(( $(awk '/tx retries:/ { print $3; exit }' <<<"$wifi_end") - $(awk '/tx retries:/ { print $3; exit }' <<<"$wifi_start") ))" \
+      "$(( $(awk '/tx failed:/ { print $3; exit }' <<<"$wifi_end") - $(awk '/tx failed:/ { print $3; exit }' <<<"$wifi_start") ))" \
+      "$(( $(awk '/rx drop misc:/ { print $4; exit }' <<<"$wifi_end") - $(awk '/rx drop misc:/ { print $4; exit }' <<<"$wifi_start") ))" \
+      "$(( $(awk '/beacon loss:/ { print $3; exit }' <<<"$wifi_end") - $(awk '/beacon loss:/ { print $3; exit }' <<<"$wifi_start") ))"
+  fi
+} >"$table_file"
+
+if dhms-cmd-present bat; then
+  bat --style=plain --color=never --paging=never "$table_file"
+else
+  cat "$table_file"
+fi

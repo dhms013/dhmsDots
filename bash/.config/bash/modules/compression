@@ -1,3 +1,130 @@
 # Compression
 compress() { tar -czf "${1%/}.tar.gz" "${1%/}"; }
 alias decompress="tar -xzf"
+
+# Compress a video to a target size (MB) using two-pass H.264.
+# Usage: video-compress <input-video> <target-size-mb>
+# Example: video-compress video.mp4 19  -> video-19mb.mp4 (same dir)
+video-compress() {
+  if [ "$#" -ne 2 ]; then
+    echo "Usage: video-compress <input-video> <target-size-mb>" >&2
+    return 1
+  fi
+
+  local in="$1"
+  local target_raw="$2"
+
+  if [ ! -f "$in" ]; then
+    echo "Error: input file not found: $in" >&2
+    return 1
+  fi
+
+  if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+    echo "Error: ffmpeg and ffprobe are required" >&2
+    return 1
+  fi
+
+  local target_mb
+  target_mb=$(printf '%s' "$target_raw" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/(mb|m)$//')
+  if ! printf '%s' "$target_mb" | grep -Eq '^[0-9]+([.][0-9]+)?$'; then
+    echo "Error: target size must be a number (MB), e.g. 20 or 20mb" >&2
+    return 1
+  fi
+  if ! awk "BEGIN{exit !($target_mb > 0)}"; then
+    echo "Error: target size must be > 0" >&2
+    return 1
+  fi
+
+  local duration
+  duration=$(ffprobe -v error -show_entries format=duration -of default=nk=1:nw=1 -- "$in")
+  if [ -z "$duration" ] || ! awk "BEGIN{exit !($duration > 0)}"; then
+    echo "Error: could not read duration from: $in" >&2
+    return 1
+  fi
+
+  local has_audio audio_bitrate_k
+  has_audio=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 -- "$in" | head -n 1)
+  audio_bitrate_k=0
+  if [ -n "$has_audio" ]; then
+    audio_bitrate_k=128
+  fi
+
+  # Total bitrate in kbit/s. 0.94 factor keeps result slightly under target
+  # (accounts for container overhead and encoder overshoot) while two-pass
+  # stays close to the target.
+  local total_kbit video_kbit
+  total_kbit=$(awk "BEGIN { printf \"%.0f\", ($target_mb * 8192 * 0.94 / $duration) }")
+  video_kbit=$(( total_kbit - audio_bitrate_k ))
+  if [ "$video_kbit" -le 0 ]; then
+    echo "Error: target size too small for ${duration}s of video (try a larger target)" >&2
+    return 1
+  fi
+
+  local dir base ext name target_label out
+  dir=$(dirname -- "$in")
+  base=$(basename -- "$in")
+  ext="${base##*.}"
+  name="${base%.*}"
+  if [ "$name" = "$base" ]; then
+    # no extension
+    ext=""
+  fi
+  target_label=$(awk "BEGIN { v=$target_mb+0; if (v == int(v)) printf \"%d\", v; else printf \"%g\", v }")
+
+  if [ -n "$ext" ] && [ "$ext" != "$base" ]; then
+    out="${dir}/${name}-${target_label}mb.${ext}"
+  else
+    out="${dir}/${base}-${target_label}mb"
+  fi
+
+  if [ -e "$out" ]; then
+    echo "Error: output already exists: $out" >&2
+    return 1
+  fi
+
+  local passlog rc
+  passlog=$(mktemp -u "${TMPDIR:-/tmp}/video-compress-XXXXXX")
+  rc=0
+
+  echo "Compressing '$in' -> '$out'"
+  echo "Target: ${target_label}MB | duration: ${duration}s | video: ${video_kbit}k | audio: ${audio_bitrate_k}k | 2-pass"
+
+  if [ -n "$has_audio" ]; then
+    ffmpeg -y -hide_banner -loglevel error -stats -i "$in" \
+      -c:v libx264 -b:v "${video_kbit}k" -maxrate "${video_kbit}k" -bufsize "$((video_kbit * 2))k" \
+      -pass 1 -passlogfile "$passlog" -an -f mp4 /dev/null || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      ffmpeg -n -hide_banner -loglevel error -stats -i "$in" \
+        -c:v libx264 -b:v "${video_kbit}k" -maxrate "${video_kbit}k" -bufsize "$((video_kbit * 2))k" \
+        -pass 2 -passlogfile "$passlog" -c:a aac -b:a "${audio_bitrate_k}k" \
+        -movflags +faststart -- "$out" || rc=$?
+    fi
+  else
+    ffmpeg -y -hide_banner -loglevel error -stats -i "$in" \
+      -c:v libx264 -b:v "${video_kbit}k" -maxrate "${video_kbit}k" -bufsize "$((video_kbit * 2))k" \
+      -pass 1 -passlogfile "$passlog" -an -f mp4 /dev/null || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      ffmpeg -n -hide_banner -loglevel error -stats -i "$in" \
+        -c:v libx264 -b:v "${video_kbit}k" -maxrate "${video_kbit}k" -bufsize "$((video_kbit * 2))k" \
+        -pass 2 -passlogfile "$passlog" -an \
+        -movflags +faststart -- "$out" || rc=$?
+    fi
+  fi
+
+  rm -f -- "${passlog}"-0.log "${passlog}"-0.log.mbtree "${passlog}"-0.log.mbtree.temp "${passlog}"-0.log.temp 2>/dev/null
+
+  if [ "$rc" -ne 0 ]; then
+    echo "Error: ffmpeg failed (exit $rc)" >&2
+    rm -f -- "$out" 2>/dev/null
+    return "$rc"
+  fi
+
+  local actual_bytes actual_mb
+  actual_bytes=$(wc -c < "$out" | tr -d ' ')
+  actual_mb=$(awk "BEGIN { printf \"%.2f\", $actual_bytes / 1048576 }")
+  echo "Done: $out (${actual_mb} MB)"
+
+  if awk "BEGIN{exit !($actual_bytes > ($target_mb * 1048576))}"; then
+    echo "Warning: output (${actual_mb} MB) is over ${target_label} MB; try a slightly smaller target." >&2
+  fi
+}

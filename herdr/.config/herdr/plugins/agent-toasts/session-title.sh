@@ -100,9 +100,16 @@ codex)
 opencode)
   session_value=$(jq -r 'if .kind == "id" then .value // "" | strings else "" end' <<<"$session" 2>/dev/null || true)
   if nonblank "$session_value"; then
-    title=$(database_title "${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db" \
-      "SELECT title FROM session WHERE id = ?" "$session_value") ||
-      die "OpenCode session title unavailable"
+    # OpenCode 2.x keeps sessions in session_v2; older builds use session.
+    # Try both, then the explicit "OC | " terminal title.
+    db=${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db
+    title=$(database_title "$db" "SELECT title FROM session_v2 WHERE id = ?" "$session_value" 2>/dev/null) || title=""
+    if ! nonblank "${title:-}"; then
+      title=$(database_title "$db" "SELECT title FROM session WHERE id = ?" "$session_value" 2>/dev/null) || title=""
+    fi
+    if ! nonblank "${title:-}" && [[ $terminal_title == "OC | "* ]]; then
+      title=${terminal_title#"OC | "}
+    fi
   elif [[ $terminal_title == "OC | "* ]]; then
     title=${terminal_title#"OC | "}
   else

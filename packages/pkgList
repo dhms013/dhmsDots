@@ -37,6 +37,7 @@ imv
 inotify-tools
 jq
 lazygit
+lua
 luarocks
 man-db
 mpv
@@ -61,10 +62,12 @@ qt5-graphicaleffects
 qt5-quickcontrols2
 qt5-wayland
 qt5ct
+qt6-declarative
 qt6-wayland
 qt6ct
 quickshell
 satty
+shellcheck
 slurp
 starship
 stow

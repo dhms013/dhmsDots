@@ -4,7 +4,7 @@ One-shot scripts that adapt an existing machine to changes the plain installer c
 
 ## Contents
 
-Fifteen shipped scripts, each named `<unix-timestamp>.sh`:
+Sixteen shipped scripts, each named `<unix-timestamp>.sh`:
 
 | Migration | Effect |
 |-----------|--------|
@@ -23,6 +23,7 @@ Fifteen shipped scripts, each named `<unix-timestamp>.sh`:
 | `1791745829.sh` | Re-stows foot for its `X-TerminalArg*` desktop file and refreshes the desktop database |
 | `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
 | `1796540540.sh` | Copies `~/.config/herdr` to a timestamped `.bak`, then re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way |
+| `1797219363.sh` | Installs the `dhms lint` linters: shellcheck, lua (`luac`), qt6-declarative (Qt 6 `qmllint`), jq |
 
 ## Live config
 

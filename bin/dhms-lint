@@ -1,0 +1,145 @@
+#!/bin/bash
+
+# dhms:summary=Lint changed or named repo files: bash -n + shellcheck, luac -p, qmllint, jq
+# dhms:group=lint
+# dhms:args=[files...]
+# dhms:examples=dhms lint | dhms lint bin/dhms-lint hypr/.config/hypr/keybindings.lua
+
+# One check every agent (Claude Code hook, OpenCode plugin, Hermes via AGENTS.md)
+# and a human can run, on any machine. With no arguments it lints the files git
+# reports as changed or untracked in the checkout. Exits 1 if any file fails;
+# a missing linter is reported as skipped, not as a failure.
+
+repo="${DHMSDOTS_PATH:-$HOME/.dhmsDots}"
+cd "$repo" || exit 1
+
+# qmllint from qt5-declarative rejects current QML syntax; only trust Qt 6's.
+qmllint_bin=/usr/lib/qt6/bin/qmllint
+qml_timeout=15
+
+failed=0
+checked=0
+
+pass() { echo "ok    $1 ($2)"; }
+skip() { echo "skip  $1 ($2)"; }
+fail() {
+  echo "FAIL  $1 ($2)"
+  local line
+  while IFS= read -r line; do
+    echo "      $line"
+  done <<<"$3"
+  failed=1
+}
+
+changed_files() {
+  {
+    git diff --name-only HEAD 2>/dev/null
+    git ls-files --others --exclude-standard
+  } | sort -u
+}
+
+# Shell scripts here are #!/bin/bash, sourced bash modules with no shebang, or
+# migrations that only carry a `# shellcheck shell=bash` directive.
+is_shell() {
+  local file="$1"
+  [[ $file == *.sh ]] && return 0
+  [[ $file == bash/.config/bash/* ]] && return 0
+  head -n 5 -- "$file" | grep -qE '^#!.*\b(ba)?sh\b|^# shellcheck shell=(ba)?sh'
+}
+
+lint_shell() {
+  local file="$1" out
+  if ! out=$(bash -n -- "$file" 2>&1); then
+    fail "$file" "bash -n" "$out"
+    return
+  fi
+  if ! command -v shellcheck >/dev/null; then
+    skip "$file" "shellcheck not installed"
+    return
+  fi
+  # SC2155 (declare and assign separately) is disabled repo-wide on purpose.
+  if out=$(shellcheck -x -s bash -e SC2155 -- "$file" 2>&1); then
+    pass "$file" "bash -n, shellcheck"
+  else
+    fail "$file" "shellcheck" "$out"
+  fi
+}
+
+lint_lua() {
+  local file="$1" out
+  if ! command -v luac >/dev/null; then
+    skip "$file" "luac not installed"
+    return
+  fi
+  if out=$(luac -p -- "$file" 2>&1); then
+    pass "$file" "luac -p"
+  else
+    fail "$file" "luac -p" "$out"
+  fi
+}
+
+# Quickshell's qs.* imports are unresolvable outside the running shell, so
+# import warnings are expected; qmllint only exits non-zero on syntax errors.
+lint_qml() {
+  local file="$1" out status
+  if [[ ! -x $qmllint_bin ]]; then
+    skip "$file" "Qt 6 qmllint not installed"
+    return
+  fi
+  out=$(timeout "$qml_timeout" "$qmllint_bin" "$file" 2>&1)
+  status=$?
+  if (( status == 0 )); then
+    pass "$file" "qmllint"
+  elif (( status == 124 )); then
+    skip "$file" "qmllint timed out after ${qml_timeout}s"
+  else
+    fail "$file" "qmllint" "$(grep -v '^Warning: .*\[import\]' <<<"$out")"
+  fi
+}
+
+lint_json() {
+  local file="$1" out
+  if out=$(jq empty -- "$file" 2>&1); then
+    pass "$file" "jq"
+  else
+    fail "$file" "jq" "$out"
+  fi
+}
+
+lint_file() {
+  local file="${1#"$repo/"}"
+  [[ -f $file ]] || return 0
+  case "$file" in
+    omarchy/* | */node_modules/* | task.md) return 0 ;;
+  esac
+
+  checked=$((checked + 1))
+  case "$file" in
+    *.lua) lint_lua "$file" ;;
+    *.qml) lint_qml "$file" ;;
+    *.json) lint_json "$file" ;;
+    *)
+      if is_shell "$file"; then
+        lint_shell "$file"
+      else
+        checked=$((checked - 1))
+      fi
+      ;;
+  esac
+}
+
+if (( $# > 0 )); then
+  files=("$@")
+else
+  mapfile -t files < <(changed_files)
+fi
+
+for file in "${files[@]}"; do
+  lint_file "$file"
+done
+
+if (( checked == 0 )); then
+  echo "No lintable files"
+fi
+
+exit "$failed"

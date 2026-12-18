@@ -27,9 +27,16 @@ worktree before editing. Before a live check, resolve the relevant
   `dhms-theme-render <theme-name> <output-dir>`. For preview changes,
   verify that selection applies the new theme and cancellation restores
   the committed theme in affected apps.
-- **Commands and bootstrap:** Run `bash -n` and `shellcheck` on changed
-  Bash scripts. Run `bin/dhms commands --check` for dispatcher changes.
+- **Commands and bootstrap:** Run `bin/dhms commands --check` for
+  dispatcher changes.
   Test affected bootstrap steps in isolation. The full installer can
   change packages and stowed configs and reboot the host.
+
+- **Lint before reporting:** Run `bin/dhms-lint` (no arguments lints
+  every changed or untracked file; or pass paths). It runs `bash -n` and
+  `shellcheck` on Bash, `luac -p` on Lua, Qt 6 `qmllint` on QML and `jq` on
+  JSON, and exits 1 on any failure. Fix failures in files you touched. The
+  Claude Code hook and the OpenCode plugin run it after each edit; other
+  agents run it by hand. Lint proves syntax only, not desktop behavior.
 
 Report the checks that passed and the desktop behavior you observed.
