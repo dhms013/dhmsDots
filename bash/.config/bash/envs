@@ -2,7 +2,11 @@
 export SUDO_EDITOR="$EDITOR"
 export FZF_DEFAULT_OPTS="--ansi --preview-window 'right:60%' --preview 'bat --color=always --style=numbers --line-range :500 {}'"
 export BAT_THEME=ansi
-export MANPAGER="sh -c 'col -bx | bat --theme=default -l man -p'"
+
+# Color man pages with bat
+export MANROFFOPT="-c"
+export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+
 # Pick the newest installed OpenJDK instead of a hardcoded version, so a JDK
 # upgrade (java-26 -> java-31) does not leave a dangling JAVA_HOME.
 JAVA_HOME="$(ls -d /usr/lib/jvm/java-*-openjdk 2>/dev/null | sort -V | tail -n 1)"
@@ -16,3 +20,6 @@ export DHMSDOTS_PATH="$HOME/.dhmsDots"
 
 # Hermes Agent command
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+
+# direnv (per-directory env, e.g. GH_TOKEN for ~/Work)
+command -v direnv >/dev/null && eval "$(direnv hook bash)"
