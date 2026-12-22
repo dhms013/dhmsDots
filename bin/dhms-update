@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# dhms:summary=Update dhmsDots (branch-aware), keyrings, packages, firmware, then run migrations; `log` lists last run's packages
+# dhms:summary=Update dhmsDots (branch-aware), keyrings, packages, firmware, then run migrations; `log` lists last run's packages and its log file
 # dhms:group=system
 # dhms:name=update
 # dhms:args=[log]
@@ -17,6 +17,11 @@ NVIDIA_MODULE=$(find /usr/lib/modules/"$(uname -r)" -name "nvidia.ko*" 2>/dev/nu
 # a per-run report, not state worth keeping across reboots.
 RESULT="${TMPDIR:-/tmp}/dhms-pkg-update.tsv"
 
+# Full terminal output of each run, readable by the user or an agent afterwards.
+LOG_DIR="/tmp/dhms"
+LOG_LATEST="$LOG_DIR/dhms-update-latest.log"
+LOG_KEEP=10
+
 # No `set -e`: a failed step must never abort the rest of the update. Steps
 # record their failure here and the run still ends with a full summary.
 FAILED_STEPS=()
@@ -24,6 +29,49 @@ FAILED_STEPS=()
 record_failure() {
   gum log --level warn "$1 failed, continuing"
   FAILED_STEPS+=("$1")
+}
+
+# Re-run this script under script(1), which records everything while still giving
+# gum, sudo and pacman a real terminal (a plain `| tee` would lose prompts and
+# progress bars). Typed input, including the password, is not recorded.
+# Returns only when logging is unavailable; the update then runs unlogged.
+run_logged() {
+  if ! command -v script >/dev/null; then
+    gum log --level warn "script(1) not found, this run is not logged"
+    return
+  fi
+  # /tmp is world-writable: refuse a directory someone else created.
+  if ! (umask 077 && mkdir -p "$LOG_DIR") || [[ -L "$LOG_DIR" || ! -O "$LOG_DIR" ]]; then
+    gum log --level warn "$LOG_DIR is not usable, this run is not logged"
+    return
+  fi
+
+  local log cmd status
+  local -a old_logs
+  log="$LOG_DIR/dhms-update-$(date +%Y%m%d-%H%M%S).log"
+  ln -sfn "$log" "$LOG_LATEST"
+  printf -v cmd '%q ' "$(realpath "${BASH_SOURCE[0]}")" "$@"
+
+  DHMS_UPDATE_LOG="$log" SHELL=/bin/bash script -q -e -f -c "$cmd" --log-out "$log"
+  status=$?
+
+  # Keep only what was finally visible on each line: drop escape sequences and
+  # the progress-bar frames that carriage returns overwrote. The C locale makes
+  # the character ranges mean ASCII order.
+  LC_ALL=C sed -E -i \
+    -e 's/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g' \
+    -e 's/\x1b\[[0-9;:?<=>]*[ -/]*[@-~]//g' \
+    -e 's/\x1b[()][A-Z0-9]//g; s/\x1b[=>78M]//g' \
+    -e 's/\r+$//; s/.*\r//' "$log"
+
+  # Timestamped names sort chronologically, so the oldest come first.
+  old_logs=("$LOG_DIR"/dhms-update-[0-9]*.log)
+  if ((${#old_logs[@]} > LOG_KEEP)); then
+    rm -f -- "${old_logs[@]:0:${#old_logs[@]}-LOG_KEEP}"
+  fi
+
+  gum log --level info "Full log: $log"
+  exit "$status"
 }
 
 input_password() {
@@ -182,8 +230,12 @@ post_update() {
 
 if [[ "${1:-}" == "log" ]]; then
   show_update_log
+  [ -f "$LOG_LATEST" ] && gum log --level info "Full log: $(realpath "$LOG_LATEST")"
   exit 0
 fi
+
+# Set only for the logged child, so it does not wrap itself again.
+[ -n "${DHMS_UPDATE_LOG:-}" ] || run_logged "$@"
 
 hyprctl dispatch tagwindow +noidle &>/dev/null || true
 

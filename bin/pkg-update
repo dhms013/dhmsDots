@@ -6,11 +6,11 @@
 # Upgrade official-repo and AUR packages. A repo upgrade is one atomic
 # transaction, so a single bad package (failed download, file conflict, broken
 # build) would otherwise roll back every other upgrade. This retries the
-# transaction, then bisects the pending list until the offender is isolated,
-# so the remaining packages still install. Foreign (AUR-installed) packages
-# that blackarch/omarchy also ship are pinned out of the repo upgrade when the
-# AUR version is strictly newer, so the AUR phase updates them instead of the
-# repo trampling them.
+# transaction, then holds back only the offender (plus the pending packages that
+# depend on it) and upgrades everything else in one transaction. Foreign
+# (AUR-installed) packages that blackarch/omarchy also ship are pinned out of
+# the repo upgrade when the AUR version is strictly newer, so the AUR phase
+# updates them instead of the repo trampling them.
 #
 # Per-package results are written to $RESULT for `dhms-update` to summarise.
 # Success means the installed version actually changed — not a scraped log
@@ -98,45 +98,102 @@ sudo pacman -Sy --noconfirm ||
 
 SNAP_BEFORE=$(mktemp)
 TMP_RESULT=$(mktemp)
-trap 'rm -f "$SNAP_BEFORE" "$TMP_RESULT"' EXIT
+CAND=$(mktemp)
+SNAP_AFTER=$(mktemp)
+PACMAN_OUT=$(mktemp)
+trap 'rm -f "$SNAP_BEFORE" "$SNAP_AFTER" "$TMP_RESULT" "$CAND" "$PACMAN_OUT"' EXIT
 
 pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_BEFORE"
 
 # Everything that is upgradable before the run: repo upgrades plus AUR ones.
 # paru -Qua hits the AUR RPC, so cap it and treat a miss as "no AUR data".
-CAND=$(mktemp)
 {
   pacman -Qu 2>/dev/null
   timeout 30 paru -Qua 2>/dev/null
 } | awk '{print $1}' | sort -u >"$CAND"
 
-# Upgrade one subset. The whole subset is attempted first (fast path, keeps
-# co-dependent upgrades together); on failure it is halved until the package(s)
-# that actually fail are isolated, so the rest still installs.
-upgrade_batch() {
-  local -a batch=()
-  local -A pending=()
-  local pkg
-  while IFS= read -r pkg; do pending["$pkg"]=1; done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
-  for pkg in "$@"; do
-    # Skip anything a sibling batch already upgraded (pulled in as a dep).
-    [ -n "${pending[$pkg]:-}" ] && batch+=("$pkg")
+# A .part file that is already full size but corrupt (left by an interrupted
+# download) can never be resumed: the mirror answers 416 and pacman fails with
+# "could not find or read package" on every attempt. Drop partial downloads so
+# they are fetched from scratch; completed packages stay cached.
+clear_partial_downloads() {
+  local dir
+  # The lock means another pacman may be downloading right now.
+  [ -e "$(pacman-conf DBPath)/db.lck" ] && return 0
+  while IFS= read -r dir; do
+    sudo find "$dir" -maxdepth 1 -type f -name '*.part' -delete
+  done < <(pacman-conf CacheDir)
+}
+
+declare -A held=()
+
+# Hold back a package and, recursively, every pending package that depends on
+# it. pacman only enforces versioned dependencies, so a rebuild against a held
+# library's new soname could otherwise install and fail to load.
+hold_back() {
+  local -a queue=("$1")
+  local pkg dep
+  while ((${#queue[@]} > 0)); do
+    pkg=${queue[0]}
+    queue=("${queue[@]:1}")
+    [ -n "${pending[$pkg]:-}" ] && [ -z "${held[$pkg]:-}" ] || continue
+    held["$pkg"]=1
+    while IFS= read -r dep; do
+      [ -n "$dep" ] && queue+=("$dep")
+    done < <(LC_ALL=C pacman -Qi "$pkg" 2>/dev/null |
+      awk '/^[A-Z]/ {on = /^Required By/; sub(/^[^:]*: /, "")} on' |
+      tr -s ' ' '\n' | grep -vx 'None')
   done
-  ((${#batch[@]} > 0)) || return 0
+}
 
-  if sudo pacman -S --noconfirm "${batch[@]}"; then
-    return 0
-  fi
+# Print the packages pacman's (C locale) output blames for a failure.
+blamed_packages() {
+  sed -nE \
+    -e 's/^:: installing ([^ ]+) \(.*\) breaks dependency .*/\1/p' \
+    -e 's/.*cannot resolve ".*", a dependency of "([^"]+)".*/\1/p' \
+    -e 's/^([^ :]+): .* exists in filesystem.*/\1/p' \
+    -e "s/.* exists in both '[^']+' and '([^']+)'.*/\\1/p" "$1" | sort -u
+}
 
-  if ((${#batch[@]} == 1)); then
-    gum log --level error "Could not upgrade ${batch[0]}"
-    return 1
-  fi
+# Upgrade everything except the packages that make the transaction fail. The
+# rest always goes in as ONE transaction: installing subsets separately splits
+# packages that must move together (a library and its rebuilt users).
+upgrade_without_offenders() {
+  local -A pending=()
+  local pkg before ignore
+  while IFS= read -r pkg; do
+    [ -n "$pkg" ] && [ -z "${pinned_set[$pkg]:-}" ] && pending["$pkg"]=1
+  done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
 
-  local mid=$((${#batch[@]} / 2))
-  gum log --level warn "${#batch[@]} packages failed as a batch, splitting to isolate the offender"
-  upgrade_batch "${batch[@]:0:mid}"
-  upgrade_batch "${batch[@]:mid}"
+  # Download failures don't name the package, so fetch each one on its own.
+  # -dd: only this package, not its dependencies. Nothing is installed.
+  for pkg in "${!pending[@]}"; do
+    # shellcheck disable=SC2024 # the scratch file belongs to the user, not root
+    if ! sudo env LC_ALL=C pacman -Swdd --noconfirm "$pkg" &>"$PACMAN_OUT"; then
+      gum log --level error "Could not download $pkg: $(grep -m1 '^error:' "$PACMAN_OUT")"
+      hold_back "$pkg"
+    fi
+  done
+
+  # Each failed round must hold back something new, so this always ends.
+  while ((${#held[@]} < ${#pending[@]})); do
+    ignore=$(IFS=,; echo "${!held[*]}")
+    ignore="${PIN:+$PIN,}$ignore"
+    ((${#held[@]} > 0)) && gum log --level warn "Holding back: ${!held[*]}"
+
+    if sudo env LC_ALL=C pacman -Su --noconfirm --ignore="$ignore" 2>&1 | tee "$PACMAN_OUT"; then
+      return 0
+    fi
+
+    before=${#held[@]}
+    while IFS= read -r pkg; do hold_back "$pkg"; done < <(blamed_packages "$PACMAN_OUT")
+    if ((${#held[@]} == before)); then
+      gum log --level error "Repo upgrade failed for a reason not tied to one package; no repo packages were upgraded"
+      return 1
+    fi
+  done
+  gum log --level error "Every pending repo package is held back; no repo packages were upgraded"
+  return 1
 }
 
 # --- repo upgrade --------------------------------------------------------
@@ -145,6 +202,7 @@ repo_args=(-Su --noconfirm)
 
 repo_ok=false
 for attempt in 1 2 3; do
+  clear_partial_downloads
   if sudo pacman "${repo_args[@]}"; then
     repo_ok=true
     break
@@ -156,19 +214,9 @@ for attempt in 1 2 3; do
 done
 
 if [ "$repo_ok" = false ]; then
-  gum log --level warn "Repo upgrade keeps failing; isolating the package(s) responsible so the rest can install"
-  targets=()
-  while IFS= read -r pkg; do
-    [ -n "$pkg" ] || continue
-    [ -n "${pinned_set[$pkg]:-}" ] && continue
-    targets+=("$pkg")
-  done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
-
-  if [ "${#targets[@]}" -gt 0 ]; then
-    upgrade_batch "${targets[@]}"
-  else
-    gum log --level error "Nothing to bisect — the repo upgrade failure is not package-specific"
-  fi
+  gum log --level warn "Repo upgrade keeps failing; holding back the package(s) responsible so the rest can install"
+  clear_partial_downloads
+  upgrade_without_offenders
 fi
 
 # --- AUR upgrade ---------------------------------------------------------
@@ -179,8 +227,6 @@ paru -Sua --noconfirm --cleanafter --nobatchinstall --nofailfast ||
   gum log --level warn "Some AUR packages failed to upgrade, continuing"
 
 # --- per-package result --------------------------------------------------
-SNAP_AFTER=$(mktemp)
-trap 'rm -f "$SNAP_BEFORE" "$SNAP_AFTER" "$TMP_RESULT" "$CAND"' EXIT
 pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_AFTER"
 
 declare -A old_ver=() new_ver=()

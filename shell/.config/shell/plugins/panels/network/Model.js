@@ -52,7 +52,7 @@ function internetPingReadable(samples, connectivity) {
   return values.length > 0
 }
 
-var captivePortalUrl = "http://ping.omacom.io/nm-check.txt"
+var captivePortalUrl = "https://github.com/dhms013/dhmsDots"
 
 function formatHeaderSpeed(mbps) {
   var v = parseInt(mbps, 10)
@@ -331,14 +331,14 @@ function sortWifiRows(rows, held) {
   for (var i = 0; i < heldList.length; i++) {
     if (heldList[i]) place[heldList[i].ssid] = i
   }
-  nets = nets.map(function(row) {
+  nets = nets.map(function (row) {
     if (!(row.ssid in place)) return row
     var copy = {}
     for (var key in row) copy[key] = row[key]
     copy.signal = heldList[place[row.ssid]].signal
     return copy
   })
-  nets.sort(function(a, b) {
+  nets.sort(function (a, b) {
     if (a.connected !== b.connected) return a.connected ? -1 : 1
     if (a.known !== b.known) return a.known ? -1 : 1
     var aHeld = a.ssid in place
