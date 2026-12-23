@@ -175,9 +175,20 @@ local function universal_clipboard_shortcut(default_mods, default_key, terminal_
 	end
 end
 
+-- The Hermes TUI holds its own mouse selection, which the terminal can't copy,
+-- so inside Herdr also ask the focused Hermes pane to copy it.
+local function universal_copy()
+	universal_clipboard_shortcut("CTRL", "C", "CTRL", "Insert")()
+
+	local window = hl.get_active_window()
+	if window and active_window_is_terminal() and (window.title or ""):find("^Herdr") then
+		hl.dispatch(hl.dsp.exec_cmd("dhms-clipboard-copy-hermes"))
+	end
+end
+
 -- utilities
 hl.bind("SUPER + X", send_shortcut_once("CTRL", "X"), { description = "Universal cut" })
-hl.bind("SUPER + C", universal_clipboard_shortcut("CTRL", "C", "CTRL", "Insert"), { description = "Universal copy" })
+hl.bind("SUPER + C", universal_copy, { description = "Universal copy" })
 hl.bind("SUPER + V", universal_clipboard_shortcut("CTRL", "V", "SHIFT", "Insert"), { description = "Universal paste" })
 hl.bind("SUPER + ALT + V", hl.dsp.exec_cmd(qs .. " dhms.clipboard"), { description = "Clipboard manager" })
 -- hl.bind("XF86PowerOff", hl.dsp.exec_cmd("dhms-lock"), { description = "lock screen" })

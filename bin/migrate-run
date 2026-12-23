@@ -7,8 +7,10 @@
 STATE_DIR="$HOME/.local/state/dhms/migrations"
 mkdir -p "$STATE_DIR"
 
-# Skipped migrations are tracked separately
-mkdir -p "$STATE_DIR/skipped"
+# Never prompts: dhms-update runs this unattended. A failed migration does not
+# stop the later ones; it gets no marker, so the next run retries it. To give up
+# on one, create an empty file with its name in $STATE_DIR/skipped.
+failed=()
 
 # Run any pending migrations
 for file in ~/.dhmsDots/packages/migrations/*.sh; do
@@ -20,12 +22,14 @@ for file in ~/.dhmsDots/packages/migrations/*.sh; do
     if bash "$file"; then
       touch "$STATE_DIR/$filename"
     else
-      if gum confirm "Migration ${filename%.sh} failed. Skip and continue?"; then
-        touch "$STATE_DIR/skipped/$filename"
-      else
-        exit 1
-      fi
+      gum log --level error "Migration ${filename%.sh} failed, continuing (retried on the next run)"
+      failed+=("${filename%.sh}")
     fi
   fi
   sudo updatedb
 done
+
+if ((${#failed[@]} > 0)); then
+  gum log --level error "Failed migrations: ${failed[*]}"
+  exit 1
+fi

@@ -52,7 +52,7 @@ function internetPingReadable(samples, connectivity) {
   return values.length > 0
 }
 
-var captivePortalUrl = "https://github.com/dhms013/dhmsDots"
+var captivePortalUrl = "http://ping.archlinux.org/nm-check.txt"
 
 function formatHeaderSpeed(mbps) {
   var v = parseInt(mbps, 10)

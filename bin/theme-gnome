@@ -2,9 +2,17 @@
 
 # dhms:summary=Apply the current theme's color scheme, GTK theme, and icon theme to GNOME settings
 
+# Prefer the mode the renderer resolved (mode key, light.mode file, or background
+# luminance); a theme without a colors.toml has no palette, only light.mode.
+THEME_PATH=~/.config/themes/current/theme
+THEME_MODE=$(jq -r '.mode // empty' "$THEME_PATH/dhms-palette.json" 2>/dev/null)
+if [[ -z $THEME_MODE && -f $THEME_PATH/light.mode ]]; then
+  THEME_MODE=light
+fi
+
 # Change gnome modes
-if [[ -f ~/.config/themes/current/theme/light.mode ]]; then
-  gsettings set org.gnome.desktop.interface color-scheme "defailt"
+if [[ $THEME_MODE == light ]]; then
+  gsettings set org.gnome.desktop.interface color-scheme "default"
   gsettings set org.gnome.desktop.interface gtk-theme "adw-gtk3"
 else
   gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"

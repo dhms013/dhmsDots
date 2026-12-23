@@ -21,7 +21,8 @@ colors:
   input_rule: "{{ muted }}"
   response_border: "{{ accent }}"
   shell_dollar: "{{ blue }}"
-  selection_bg: "{{ selection }}"
+# Unique on purpose: dhms-clipboard-copy-hermes finds a selection by this color.
+  selection_bg: "{{ mix selection background 8% }}"
   session_label: "{{ accent }}"
   session_border: "{{ muted }}"
   status_bar_bg: "{{ dark_background }}"

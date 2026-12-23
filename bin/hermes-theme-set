@@ -15,8 +15,9 @@ HERMES_THEME_NAME_PATH="$HOME/.config/themes/current/theme.name"
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 HERMES_CONFIG_PATH="$HERMES_HOME/config.yaml"
 HERMES_SKIN_NAME="hermes"
-# The command the readiness probe vets, rather than whichever hermes is on PATH.
+# The installer's launcher; a packaged Hermes is only on PATH.
 HERMES_COMMAND="$HOME/.local/bin/hermes"
+[[ -x $HERMES_COMMAND ]] || HERMES_COMMAND=$(command -v hermes || true)
 # Written by the desktop app once the runtime its first launch provisions is in.
 HERMES_BOOTSTRAP_MARKER="$HERMES_HOME/hermes-agent/.hermes-bootstrap-complete"
 HERMES_ACTIVATE=0
@@ -183,12 +184,10 @@ active_config_path() {
   fi
 }
 
-# A theme switch finishes the hand-over only for the app dhms installed, and
-# only Hermes' default is ever replaced, so a config plainly naming another skin
-# ends it here without starting Hermes. Anything less plain is for Hermes to read.
+# Only Hermes' default is ever replaced, so a config plainly naming another skin
+# ends a theme switch here without starting Hermes. Anything less plain is for
+# Hermes to read. The CLI needs this as much as the desktop app does.
 if (( HERMES_ACTIVATE == 0 )); then
-  pkg-present hermes-desktop || exit 0
-
   skin_line=$(grep -m1 -x '  skin: .*' "$(active_config_path)" 2>/dev/null || true)
   case "${skin_line#  skin: }" in
     "" | default | null | true | false | *[!A-Za-z0-9_-]*) ;;
@@ -196,8 +195,8 @@ if (( HERMES_ACTIVATE == 0 )); then
   esac
 fi
 
-# The cold stub installs Hermes when run, so ask the probe before running it.
-if ! hermes-install-cli --check 2>/dev/null; then
+# The config above proves Hermes has run; its launcher may still be gone.
+if [[ -z $HERMES_COMMAND ]]; then
   note "Hermes is not ready, so the dhms skin is published but not active."
   note "Once Hermes runs, activate it with: hermes config set display.skin $HERMES_SKIN_NAME"
   exit 0

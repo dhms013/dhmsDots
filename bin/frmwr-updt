@@ -12,4 +12,6 @@ if pkg-missing fwupd; then
 fi
 
 fwupdmgr refresh --force
-sudo fwupdmgr update
+# Runs unattended from dhms-update: install without asking, and skip fwupd's own
+# reboot and report-upload questions. Staged firmware applies on the next reboot.
+sudo fwupdmgr update --assume-yes --no-reboot-check --no-unreported-check

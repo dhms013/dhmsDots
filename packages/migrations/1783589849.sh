@@ -24,16 +24,6 @@ unstow_foot() {
   fi
 }
 
-remove_foot_confirmation() {
-  gum style --border normal --padding "1 2" "Remove foot package?"
-  CHOICE=$(gum choose "Remove foot package" "Keep foot package")
-
-  if [ "$CHOICE" = "Remove foot package" ]; then
-    pkgdrop foot
-  else
-    echo "foot still installed"
-  fi
-}
-
+# The foot package stays installed: migrations must not prompt, and 1791742724
+# makes foot the default terminal again.
 unstow_foot
-remove_foot_confirmation

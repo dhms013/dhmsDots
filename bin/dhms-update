@@ -253,6 +253,7 @@ pkg-check-orphan || record_failure "orphan check"
 sudo updatedb || record_failure "updatedb"
 
 git_restore
+sudo paccache -rk2 || record_failure "pacman cache cleanup"
 hyprctl reload || record_failure "hyprctl reload"
 
 post_update

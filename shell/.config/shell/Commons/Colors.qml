@@ -228,6 +228,9 @@ QtObject {
         var color4Value = "";
         var color7Value = "";
         var color8Value = "";
+        var orangeValue = "";
+        var yellowValue = "";
+        var color3Value = "";
         for (var i = 0; i < lines.length; i++) {
             var match = lines[i].match(/^\s*([A-Za-z0-9_-]+)\s*=\s*["']?(#[0-9A-Fa-f]{6})/);
             if (!match)
@@ -258,8 +261,12 @@ QtObject {
                 color8Value = match[2];
             else if (match[1] === "red" || match[1] === "color1")
                 urgent = match[2];
-            else if (match[1] === "orange" || match[1] === "color9")
-                orange = match[2];
+            else if (match[1] === "orange")
+                orangeValue = match[2];
+            else if (match[1] === "yellow")
+                yellowValue = match[2];
+            else if (match[1] === "color3")
+                color3Value = match[2];
         }
         if (!loadedBackground && color0Value.length > 0)
             background = color0Value;
@@ -272,6 +279,11 @@ QtObject {
 
         if (!foundMuted)
             muted = color8Value.length > 0 ? color8Value : foreground;
+
+        // Same fallback as theme-template, so a committed theme matches its preview.
+        var resolvedOrange = orangeValue || yellowValue || color3Value;
+        if (resolvedOrange.length > 0)
+            orange = resolvedOrange;
 
     }
 

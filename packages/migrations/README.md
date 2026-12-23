@@ -4,14 +4,14 @@ One-shot scripts that adapt an existing machine to changes the plain installer c
 
 ## Contents
 
-Sixteen shipped scripts, each named `<unix-timestamp>.sh`:
+Seventeen shipped scripts, each named `<unix-timestamp>.sh`:
 
 | Migration | Effect |
 |-----------|--------|
 | `1776621512.sh` | Wipes stale `$HOME/.local/state/dhms` entries except `migrations/` and itself |
 | `1781884567.sh` | Adds `foot` if missing |
 | `1782061442.sh` | Stows foot config; backs up a non-repo `~/.config/foot` to `foot.bak` |
-| `1783589849.sh` | Unstows foot, restores `foot.bak`, asks via `gum` whether to drop the package |
+| `1783589849.sh` | Unstows foot, restores `foot.bak`, keeps the package |
 | `1784615845.sh` | Swaps `speedtest-cli` for `ookla-speedtest-bin` |
 | `1788680385.sh` | Installs Brave-Origin + defaults, provisions browsers, retires orphaned quickshell stow link, stows `shell` |
 | `1789835046.sh` | Removes hyprlock package/PAM/config/cache, applies in-shell lock PAM via `bin/dhms-apply-lock-pam` |
@@ -24,10 +24,11 @@ Sixteen shipped scripts, each named `<unix-timestamp>.sh`:
 | `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
 | `1796540540.sh` | Copies `~/.config/herdr` to a timestamped `.bak`, then re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way |
 | `1797219363.sh` | Installs the `dhms lint` linters: shellcheck, lua (`luac`), qt6-declarative (Qt 6 `qmllint`), jq |
+| `1797909910.sh` | Installs pacman-contrib if missing, sets `PACCACHE_ARGS=-k2` and enables `paccache.timer` (weekly pacman cache cleanup) |
 
 ## Live config
 
-`migrate-run` keeps a marker per completed name in `~/.local/state/dhms/migrations/` and records a failure in `.../migrations/skipped/` when the user accepts the `gum confirm` prompt; either file skips future runs. Scripts run as the user with `bin/` on `PATH`, so `pkgadd`, `pkgdrop`, `pkg-missing`, `pkg-present`, `sudo`, and `gum` are available. `../../bin/migrate-add` creates a new empty script named from the latest commit's Unix timestamp.
+`migrate-run` keeps a marker per completed name in `~/.local/state/dhms/migrations/` and never prompts, because `dhms-update` runs it unattended. A failed migration does not stop the later ones; it gets no marker, so the next run retries it, and `migrate-run` exits 1 at the end. To give up on one, create an empty file with its name in `.../migrations/skipped/`; either file skips future runs. Migrations must not prompt either. Scripts run as the user with `bin/` on `PATH`, so `pkgadd`, `pkgdrop`, `pkg-missing`, `pkg-present`, `sudo`, and `gum` are available. `../../bin/migrate-add` creates a new empty script named from the latest commit's Unix timestamp.
 
 ## Integration
 

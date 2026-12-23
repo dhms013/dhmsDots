@@ -545,7 +545,7 @@ set_theme() {
   mkdir -p "$NEXT_THEME_PATH"
 
   # Copy static configs
-  cp -r "$THEME_PATH/"* "$NEXT_THEME_PATH/" 2>/dev/null
+  cp -R "$THEME_PATH/"* "$NEXT_THEME_PATH/" 2>/dev/null
 
   # Generate dynamic configs
   set_template || return 1
@@ -553,9 +553,14 @@ set_theme() {
     dhms-theme-live check "$NEXT_THEME_PATH" || return 1
   fi
 
-  # Swap next theme in as current
-  rm -rf "$CURRENT_THEME_PATH"
-  mv "$NEXT_THEME_PATH" "$CURRENT_THEME_PATH" || return 1
+  # Swap next theme in as current. Exchanging the two paths is one rename, so a
+  # failure leaves the old theme active; -T also swaps the initial symlink itself.
+  if [[ -e $CURRENT_THEME_PATH || -L $CURRENT_THEME_PATH ]]; then
+    mv -T --exchange "$NEXT_THEME_PATH" "$CURRENT_THEME_PATH" || return 1
+    rm -rf "$NEXT_THEME_PATH"
+  else
+    mv -T "$NEXT_THEME_PATH" "$CURRENT_THEME_PATH" || return 1
+  fi
 
   # Store theme name for reference
   echo "$THEME_NAME" >"$HOME/.config/themes/current/theme.name"
