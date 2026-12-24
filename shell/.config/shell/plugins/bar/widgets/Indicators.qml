@@ -186,6 +186,8 @@ BarWidget {
 
   Component.onCompleted: root.refreshRequested()
 
+  // Both orientations are always instantiated and visible: false does not stop
+  // an indicator's timers, so the unused one gets no entries to build.
   Row {
     id: horizontalIndicators
 
@@ -199,7 +201,7 @@ BarWidget {
     ActiveIndicatorBlock {
       id: activeHorizontalBlock
       indicatorsModule: root
-      indicatorModel: activeIndicatorModel
+      indicatorModel: root.vertical ? null : activeIndicatorModel
       horizontal: true
       reportActiveState: !root.vertical
     }
@@ -217,7 +219,7 @@ BarWidget {
         id: inactiveHorizontalBlock
         anchors.verticalCenter: parent.verticalCenter
         indicatorsModule: root
-        indicatorEntries: root.indicatorEntries
+        indicatorEntries: root.vertical ? [] : root.indicatorEntries
         indicatorBlock: "inactive"
         horizontal: true
         reportActiveState: !root.vertical
@@ -242,7 +244,7 @@ BarWidget {
     ActiveIndicatorBlock {
       id: activeVerticalBlock
       indicatorsModule: root
-      indicatorModel: activeIndicatorModel
+      indicatorModel: root.vertical ? activeIndicatorModel : null
       horizontal: false
       reportActiveState: root.vertical
     }
@@ -260,7 +262,7 @@ BarWidget {
         id: inactiveVerticalBlock
         anchors.horizontalCenter: parent.horizontalCenter
         indicatorsModule: root
-        indicatorEntries: root.indicatorEntries
+        indicatorEntries: root.vertical ? root.indicatorEntries : []
         indicatorBlock: "inactive"
         horizontal: false
         reportActiveState: root.vertical

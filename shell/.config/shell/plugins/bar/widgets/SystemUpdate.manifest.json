@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "id": "dhms.system-update",
   "name": "dhms update",
-  "version": "1.0.0",
-  "author": "Omarchy",
+  "version": "1.0.1",
+  "author": "dhms",
+  "inspired-by": ["Omarchy"],
   "description": "Indicates available dhms updates",
   "kinds": [
     "bar-widget"

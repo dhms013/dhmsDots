@@ -63,7 +63,7 @@ Example `shell.json` (bar subtree only shown):
 | `dhms.clock` | Date/time label + popup with a month grid, ISO week numbers, and month stepping | left = popup · right = cycle label format · middle = timezone selector |
 | `dhms.media` | MPRIS now-playing — scrolling track + artist, cover-art popup | left = play/pause · middle = next · scroll = prev/next · right = popup |
 | `dhms.indicators` | Manual state indicators | left = indicator action |
-| `dhms.system-update` | Available update indicator | left = update |
+| `dhms.system-update` | Available update indicator | left = list updates (`dhms-update plan`), then update or quit |
 | `dhms.tray` | System tray | hover = reveal drawer · right on chevron = manage |
 | `dhms.weather` | Weather icon + popup with forecast | left = popup · right = full notification |
 | `dhms.microphone` | Mic icon + scroll volume | left = mute toggle · middle = audio panel · scroll = source volume |

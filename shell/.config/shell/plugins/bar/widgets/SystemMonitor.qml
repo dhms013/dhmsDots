@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Ui
 
 // CPU + RAM readout. RAM shows physical used/total without swap
-// (raw numbers come straight from the script); CPU% is computed here from
+// (read from /proc/meminfo); CPU% is computed here from
 // /proc/stat tick deltas between consecutive 1s samples, which is far
 // smoother than the instantaneous top-style reading. Hovering reveals the
 // per-core breakdown (2-column grid) plus separate RAM/Swap rows.
@@ -86,7 +86,7 @@ BarWidget {
     return lines.join("\n")
   }
 
-  function update(raw) {
+  function updateCpu(raw) {
     var lines = String(raw || "").split("\n")
     // Work on copies and commit once: in-place pushes/index writes on a var
     // array property never fire change notifications, so tooltipText would
@@ -96,16 +96,19 @@ BarWidget {
     var nextCoreTotal = prevCoreTotal.slice()
     var coresChanged = false
 
-    for (var i = 0; i < lines.length; i++) {
-      var idx = lines[i].indexOf("\t")
-      if (idx === -1) continue
-      var key = lines[i].substring(0, idx)
-      var value = lines[i].substring(idx + 1).trim()
-      if (key === "cpu") {
-        var parts = value.split("\t")
-        var idle = parseFloat(parts[0])
-        var total = parseFloat(parts[1])
-        if (isFinite(idle) && isFinite(total) && prevIdle >= 0 && total > prevTotal) {
+    // The cpu lines lead /proc/stat: the aggregate first, then cpu0..cpuN.
+    for (var i = 0; i < lines.length && lines[i].indexOf("cpu") === 0; i++) {
+      var fields = lines[i].trim().split(/\s+/)
+      // Idle means idle PLUS iowait: btop and friends exclude iowait from
+      // utilization, and this box accumulates enough of it that counting it
+      // as busy would inflate the reading by tens of percent.
+      var idle = Number(fields[4]) + Number(fields[5])
+      var total = 0
+      for (var f = 1; f < fields.length; f++) total += Number(fields[f])
+      if (!isFinite(idle) || !isFinite(total)) continue
+
+      if (fields[0] === "cpu") {
+        if (prevIdle >= 0 && total > prevTotal) {
           var rawCpu = Math.max(0, Math.min(100, (1 - (idle - prevIdle) / (total - prevTotal)) * 100))
           // Exponential smoothing keeps the 1s samples from twitching while
           // still tracking real load within two or three ticks.
@@ -114,43 +117,44 @@ BarWidget {
         }
         prevIdle = idle
         prevTotal = total
-      } else if (key === "core") {
-        var fields = value.split("\t")
-        var core = parseInt(fields[0], 10)
-        var cIdle = parseFloat(fields[1])
-        var cTotal = parseFloat(fields[2])
-        if (!isFinite(core) || core < 0) continue
-        while (nextCoreIdle.length <= core) { nextCoreIdle.push(-1); nextCoreTotal.push(0); nextCorePcts.push(0); coresChanged = true }
-        var pIdle = nextCoreIdle[core]
-        var pTotal = nextCoreTotal[core]
-        if (isFinite(cIdle) && isFinite(cTotal) && pIdle >= 0 && cTotal > pTotal) {
-          var rawCore = Math.max(0, Math.min(100, (1 - (cIdle - pIdle) / (cTotal - pTotal)) * 100))
-          var smoothed = nextCorePcts[core] * 0.6 + rawCore * 0.4
-          if (Math.abs(smoothed - nextCorePcts[core]) >= 0.5) {
-            nextCorePcts[core] = smoothed
-            coresChanged = true
-          }
-        }
-        nextCoreIdle[core] = cIdle
-        nextCoreTotal[core] = cTotal
-      } else if (key === "ramuse") {
-        var nums = value.split("\t")
-        var used = parseFloat(nums[0])
-        var grand = parseFloat(nums[1])
-        if (isFinite(used) && used >= 0) ramUsedKb = used
-        if (isFinite(grand) && grand >= 0) ramTotalKb = grand
-      } else if (key === "swapuse") {
-        var snums = value.split("\t")
-        var sUsed = parseFloat(snums[0])
-        var sGrand = parseFloat(snums[1])
-        if (isFinite(sUsed) && sUsed >= 0) swapUsedKb = sUsed
-        if (isFinite(sGrand) && sGrand >= 0) swapTotalKb = sGrand
+        continue
       }
+
+      var core = parseInt(fields[0].substring(3), 10)
+      if (!isFinite(core) || core < 0) continue
+      while (nextCoreIdle.length <= core) { nextCoreIdle.push(-1); nextCoreTotal.push(0); nextCorePcts.push(0); coresChanged = true }
+      var pIdle = nextCoreIdle[core]
+      var pTotal = nextCoreTotal[core]
+      if (pIdle >= 0 && total > pTotal) {
+        var rawCore = Math.max(0, Math.min(100, (1 - (idle - pIdle) / (total - pTotal)) * 100))
+        var smoothed = nextCorePcts[core] * 0.6 + rawCore * 0.4
+        if (Math.abs(smoothed - nextCorePcts[core]) >= 0.5) {
+          nextCorePcts[core] = smoothed
+          coresChanged = true
+        }
+      }
+      nextCoreIdle[core] = idle
+      nextCoreTotal[core] = total
     }
 
     prevCoreIdle = nextCoreIdle
     prevCoreTotal = nextCoreTotal
     if (coresChanged) corePcts = nextCorePcts
+  }
+
+  function updateMemory(raw) {
+    var kb = {}
+    var lines = String(raw || "").split("\n")
+    for (var i = 0; i < lines.length; i++) {
+      var match = lines[i].match(/^(MemTotal|MemAvailable|SwapTotal|SwapFree):\s+(\d+)/)
+      if (match) kb[match[1]] = Number(match[2])
+    }
+    if (kb.MemTotal === undefined || kb.MemAvailable === undefined) return
+
+    ramUsedKb = kb.MemTotal - kb.MemAvailable
+    ramTotalKb = kb.MemTotal
+    swapUsedKb = (kb.SwapTotal || 0) - (kb.SwapFree || 0)
+    swapTotalKb = kb.SwapTotal || 0
   }
 
   visible: !vertical
@@ -205,20 +209,27 @@ BarWidget {
     onExited: if (root.bar) root.bar.hideTooltip(root)
   }
 
-  Process {
-    id: statsProc
-    command: ["dhms-system-stats", "--bar-widget"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.update(text)
-    }
+  FileView {
+    id: statFile
+    path: "/proc/stat"
+    onLoaded: root.updateCpu(text())
   }
 
+  FileView {
+    id: meminfoFile
+    path: "/proc/meminfo"
+    onLoaded: root.updateMemory(text())
+  }
+
+  // /proc raises no change events, so re-read it on a timer.
   Timer {
     interval: 1000
-    running: true
+    running: root.visible
     repeat: true
     triggeredOnStart: true
-    onTriggered: if (!statsProc.running) statsProc.running = true
+    onTriggered: {
+      statFile.reload()
+      meminfoFile.reload()
+    }
   }
 }

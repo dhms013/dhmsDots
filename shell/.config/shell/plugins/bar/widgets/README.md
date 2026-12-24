@@ -13,7 +13,7 @@ Simple first-party bar widgets. Each QML file has a sibling `*.manifest.json` wi
 | `dhms.network-speed` | `NetworkSpeed.qml` + manifest | live up/down throughput; hover shows session totals |
 | `dhms.spacer` | `Spacer.qml` + manifest | configurable blank space (`size`); `allowMultiple: true` |
 | `dhms.system-monitor` | `SystemMonitor.qml` + manifest | CPU and physical RAM usage; left-click btop |
-| `dhms.system-update` | `SystemUpdate.qml` + manifest | `pacman -Qu` indicator, 6h refresh, IPC `dhms.system-update` `refresh`/`clear` |
+| `dhms.system-update` | `SystemUpdate.qml` + manifest | `pkg-update --plan` indicator; checks at login, after unlock and every 6h, retrying until it succeeds; IPC `dhms.system-update` `refresh`/`clear` |
 | `dhms.tray` | `Tray.qml`, `TrayModel.js` + manifest | StatusNotifier items with hover drawer and manage menu |
 | `dhms.workspaces` | `Workspaces.qml` + manifest | Hyprland workspace switcher |
 

@@ -54,3 +54,69 @@ gcpp() {
   echo "Run chained git to $CURRENT_BRANCH..."
   gadd . && gcm "$COMMIT_MSSG" && gp && gco main && gm origin/"$CURRENT_BRANCH" && gp && gco "$CURRENT_BRANCH"
 }
+
+# Create a PR from the current branch, then optionally merge it.
+# Usage: gprc [base-branch]   (default: the default branch on origin)
+gprc() {
+  local base="$1" head refs default_branch remote_sha changes ahead title body url
+
+  head=$(git branch --show-current) || return 1
+  if [ -z "$head" ]; then
+    echo "Error: Not on a branch." >&2
+    return 1
+  fi
+
+  refs=$(git ls-remote --symref origin HEAD "refs/heads/$head") || return 1
+  default_branch=$(awk '$1 == "ref:" { sub("refs/heads/", "", $2); print $2 }' <<<"$refs")
+  remote_sha=$(awk -v ref="refs/heads/$head" '$2 == ref { print $1 }' <<<"$refs")
+  base="${base:-$default_branch}"
+
+  if [ -z "$base" ]; then
+    echo "Error: No base branch found. Usage: gprc <base-branch>" >&2
+    return 1
+  fi
+  if [ "$head" = "$base" ]; then
+    echo "Error: You are on $base. Switch to your working branch first." >&2
+    return 1
+  fi
+
+  changes=$(git status --short) || return 1
+  if [ -n "$changes" ]; then
+    echo "Not committed yet, so not part of the PR ($(wc -l <<<"$changes") files):" >&2
+    head -n 10 <<<"$changes" >&2
+    [ "$(wc -l <<<"$changes")" -le 10 ] || echo "   ..." >&2
+  fi
+
+  # The PR contains what is on the remote, so stop if local commits are not pushed.
+  if [ "$remote_sha" != "$(git rev-parse HEAD)" ]; then
+    echo "Error: origin/$head does not match your local branch. Run: git push -u origin $head" >&2
+    return 1
+  fi
+
+  # GitHub refuses an empty PR, so find out before asking for a title and body.
+  ahead=$(gh api "repos/{owner}/{repo}/compare/$base...$head" --jq .ahead_by) || return 1
+  if [ "$ahead" = 0 ]; then
+    echo "Nothing to merge: $base already has every commit on $head." >&2
+    return 1
+  fi
+
+  if [ -n "$changes" ] && ! gum confirm "Create the PR without the uncommitted changes?" --default=false; then
+    return 1
+  fi
+
+  title=$(gum input --header="Title ($head -> $base)" --placeholder="FIX: ..." --width=0) || return 1
+  if [ -z "$title" ]; then
+    echo "Error: Title is required." >&2
+    return 1
+  fi
+  body=$(gum write --header="Body" --placeholder="- what changed" --height=10) || return 1
+
+  url=$(gh pr create --base "$base" --head "$head" --assignee @me --title "$title" --body "$body") || return 1
+  echo "$url"
+
+  if gum confirm "Merge into $base?"; then
+    gh pr merge "$url" --merge
+  else
+    echo "Not merged. The PR is still open."
+  fi
+}

@@ -12,6 +12,12 @@ BarIndicator {
     // mirrors that process instead of a service.
     property bool hypridleRunning: true
 
+    function refresh() {
+        if (!hypridleProbe.running)
+            hypridleProbe.running = true;
+
+    }
+
     function toggle() {
         Util.execDetached("toggle-idle");
         // hypridle takes a beat to appear/disappear; re-probe shortly after.
@@ -26,33 +32,40 @@ BarIndicator {
     onPressed: function() {
         root.toggle();
     }
-    Component.onCompleted: hypridleProbe.running = true
+    Component.onCompleted: refresh()
 
     Process {
         id: hypridleProbe
 
-        command: ["bash", "-c", "pgrep -x hypridle >/dev/null && echo on || echo off"]
-
-        stdout: SplitParser {
-            onRead: function(line) {
-                root.hypridleRunning = String(line).trim() === "on";
-            }
+        command: ["pgrep", "--quiet", "-x", "hypridle"]
+        onExited: function(exitCode) {
+            root.hypridleRunning = exitCode === 0;
         }
-
     }
 
+    Connections {
+        function onRefreshRequested() {
+            root.refresh();
+        }
+
+        target: root.indicatorHost
+        ignoreUnknownSignals: true
+    }
+
+    // `toggle-idle` asks for a refresh; the poll only catches a hypridle that
+    // crashed or was started or stopped some other way.
     Timer {
-        interval: 1000
+        interval: 10000
         running: true
         repeat: true
-        onTriggered: hypridleProbe.running = true
+        onTriggered: refresh()
     }
 
     Timer {
         id: probeRestart
 
         interval: 600
-        onTriggered: hypridleProbe.running = true
+        onTriggered: refresh()
     }
 
 }
