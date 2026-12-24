@@ -20,18 +20,23 @@ state() {
     | sed 's/.*"\(.*\)"$/\1/'
 }
 
-cmd=${1:-status}
+refresh_indicator() {
+  dhms-shell -q dhms.indicators refresh
+}
 
-if pkg-missing tailscale >/dev/null 2>&1; then
-  case $cmd in
-  status) echo off ;;
-  *)
-    echo "dhms-tailscale: tailscale CLI not found" >&2
-    exit 1
-    ;;
-  esac
-  exit 0
-fi
+# Only turning Tailscale on needs the package, so that is the one place that
+# checks for it. The bar polls `status`, which must stay cheap: without the CLI,
+# state() is empty and reads as off.
+turn_on() {
+  if ! command -v tailscale >/dev/null 2>&1; then
+    pkgadd tailscale || exit 1
+    # The package ships tailscaled disabled, and `up` needs it running.
+    sudo systemctl enable --now tailscaled || exit 1
+  fi
+  sudo tailscale up && refresh_indicator
+}
+
+cmd=${1:-status}
 
 case $cmd in
 status)
@@ -39,17 +44,17 @@ status)
   ;;
 on | up)
   [[ $(state) == Running ]] && exit 0
-  sudo tailscale up
+  turn_on
   ;;
 off | down)
   [[ $(state) == Running ]] || exit 0
-  sudo tailscale down
+  sudo tailscale down && refresh_indicator
   ;;
 toggle)
   if [[ $(state) == Running ]]; then
-    sudo tailscale down
+    sudo tailscale down && refresh_indicator
   else
-    sudo tailscale up
+    turn_on
   fi
   ;;
 *)

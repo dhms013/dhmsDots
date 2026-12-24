@@ -3,9 +3,20 @@
 # dhms:summary=Start or stop hypridle idle-locking
 
 if pgrep -x hypridle >/dev/null; then
+  want=stopped
   pkill -x hypridle
   notify-send -u low "󱫖   Stay Awake" "Stop locking/suspend computer when idle"
 else
+  want=running
   uwsm-app -- hypridle >/dev/null 2>&1 &
   notify-send -u low "󱫖   Allow Idle Lock" "Start locking/suspend computer when idle"
 fi
+
+# hypridle takes a beat to appear or exit. Wait for it (up to 2s) so the bar
+# indicator reads the new state rather than the old one.
+for _ in {1..20}; do
+  pgrep -x hypridle >/dev/null && now=running || now=stopped
+  [[ $now == "$want" ]] && break
+  sleep 0.1
+done
+dhms-shell -q dhms.indicators refresh

@@ -4,4 +4,4 @@
 # dhms:args=<command...>
 
 cmd="$*"
-exec setsid uwsm-app -- xdg-terminal-exec --app-id=dhms.terminal --title=dhms.$cmd -e bash -c "$cmd"
+exec setsid uwsm-app -- xdg-terminal-exec --app-id=dhms.terminal --title="dhms.$cmd" -e bash -c "$cmd"

@@ -85,8 +85,16 @@ BarIndicator {
     }
   }
 
+  Connections {
+    target: root.indicatorHost
+    ignoreUnknownSignals: true
+    function onRefreshRequested() { root.refresh() }
+  }
+
+  // `dhms-tailscale` asks for a refresh after up/down; the poll only catches
+  // changes made some other way.
   Timer {
-    interval: 5000
+    interval: 15000
     running: true
     repeat: true
     onTriggered: root.refresh()

@@ -1,0 +1,99 @@
+# Arch package sources, updates and rebuilds
+
+For questions and changes around pacman, paru, extra repos (`omarchy`,
+`blackarch`), `pkg-update` and `dhms-update`.
+
+## Source rules
+
+Every package has one source, and only that source may update it.
+
+1. Installed from a repo: always update from that repo, even when the AUR or
+   another repo has a newer version. This includes `blackarch`.
+2. Built locally: at the first update, take the first match in
+   core -> extra -> multilib -> AUR -> omarchy -> blackarch, then pin it.
+3. An AUR helper such as `paru` is expected to update from the AUR.
+
+`pkg-update` implements these rules; `build_plan` resolves the sources and
+local-build pins live in `~/.local/state/dhms/package-sources`. The version
+on `main` is the one `dhms-update` runs, so check that branch has it. Read
+the code or run the plan before stating what it does: the intent in a script's
+comments is not proof that the branch ever runs.
+
+## 1. Find a package's real source
+
+- `LC_ALL=C pacman -Qi <pkg>`: `Packager` plus `Validated By` identify the
+  source. A signature with an archlinux.org, omarchy.org or nullsecurity.net
+  packager means Arch, Omarchy or BlackArch. `Validated By: None` means a
+  local or AUR build. If a signed package has an unknown packager, compare
+  it with the repos that ship it.
+- `Installed From` can be absent, so do not depend on it.
+- `pacman -Sl` lists every repo that ships a name, in `pacman.conf` order.
+- Do not use `pacman -Qm` to find AUR builds that a repo also ships. It lists
+  only names found in no sync repo, so that overlap is always empty.
+
+## 2. Predict what an update will do
+
+- `pacman -Su` uses the first repo in `pacman.conf` that has the package and
+  ignores newer versions in later repos. Order protects core/extra packages;
+  it does not keep an `omarchy` package on `omarchy` if `extra` ships it too.
+- `paru -Sua` skips an AUR build whose name also exists in a repo. Update it
+  with `paru -S aur/<pkg>`.
+- `-git` versions listed by the AUR can lag behind the installed build.
+- List pending updates and their sources with `pkg-update --plan` (`--tsv` for
+  scripts); it needs no root and installs nothing. `dhms-update plan` shows the
+  same list and then asks Update or Quit; the bar's update icon opens it. Cross-check it with
+  `checkupdates` and `paru -Qua`. Plain `pacman -Qu` reads the last synced database and can
+  report nothing while updates exist. Avoid a bare `pacman -Sy`, which sets
+  up a partial upgrade.
+- Dry-run a mixed-source upgrade with
+  `pacman -Sup --print-format '%r/%n %v' <repo>/<pkg>`.
+
+## 3. Change the updater
+
+- Keep repo upgrades in one transaction and name a differing source as
+  `<repo>/<pkg>`. Splitting it separates libraries from their rebuilt users.
+- Pass every local or AUR build to the repo upgrade's `--ignore`. That also
+  stops a repo package from replacing it.
+- Read exit codes by tool: `checkupdates` returns 2 for "no updates", and
+  `paru -Qua` returns 1 both for "none" and for errors, so check its stderr.
+- In loops over all installed packages, set `REPLY` instead of using `$(...)`.
+  A subshell per package adds seconds.
+- Apply the source rules everywhere pending packages are listed: the main
+  upgrade, the retry path, the summary and the bar's update icon. Otherwise a
+  blocked update shows up as a failure or keeps the icon lit.
+- If a source drops a package, keep the installed version and report it. If
+  the AUR is unreachable, pin nothing and hold the affected packages.
+- `dhms-update` must run unattended apart from its branch choice, the sudo
+  password and the reboot question. Keep previews and confirmations in the
+  `plan` subcommand, and the update computation in `pkg-update`.
+- `dhms-update` checks out `main` before it runs `pkg-update`, so a change
+  committed only to a machine branch is not used. Say so in the plan.
+- Copy the look of `post_update`/`show_update_log` for update lists: a
+  `gum style` box, then `gum log` lines as `pkg: installed -> available` with
+  the source.
+- `dhms-floating-terminal` always ends with a keypress prompt. Use
+  `dhms-terminal` for a window that must close at once.
+- Test with stand-ins for `pacman`, `pacman-conf`, `checkupdates`, `paru`,
+  `curl` and `sudo`, with `XDG_STATE_HOME`, `XDG_CACHE_HOME` and `TMPDIR` in
+  scratch. Make the fake `pacman -Su` take the first repo that has a package
+  and honour `--ignore`, then compare the final versions, not just the
+  arguments. Cover each source rule, a second run with saved pins, a dropped
+  package, the AUR down and a failed download.
+- Then run `--plan` on the real system before any real upgrade. The real
+  upgrade needs the user's password: leave it to them and say it is not done.
+
+## 4. Rebuild a package against a newer library
+
+First check the live repo for a newer `pkgrel`; an official rebuild is better.
+Otherwise rebuild the same version:
+
+```bash
+paru -G <pkg> && cd <pkg>
+sed -i 's/^pkgrel=.*/pkgrel=<current>.1/' PKGBUILD
+makepkg -sir
+```
+
+The `.1` suffix sorts above the installed release and below the next official
+one, so the official rebuild replaces it. Give the check that proves the fix
+and the rollback (`sudo pacman -S extra/<pkg>`), and say which commands have
+not been run.

@@ -1,22 +1,311 @@
 #!/bin/bash
 
-# dhms:summary=Upgrade official-repo and AUR packages, pinning blackarch/omarchy packages out of the repo upgrade when the AUR also ships them
+# dhms:summary=Upgrade repo and AUR packages, each only from the source it was installed from; --plan lists the updates without installing
+# dhms:args=[--plan [--tsv]]
+# dhms:examples=pkg-update --plan
 # dhms:requires-sudo=true
 
-# Upgrade official-repo and AUR packages. A repo upgrade is one atomic
-# transaction, so a single bad package (failed download, file conflict, broken
-# build) would otherwise roll back every other upgrade. This retries the
-# transaction, then holds back only the offender (plus the pending packages that
-# depend on it) and upgrades everything else in one transaction. Foreign
-# (AUR-installed) packages that blackarch/omarchy also ship are pinned out of
-# the repo upgrade when the AUR version is strictly newer, so the AUR phase
-# updates them instead of the repo trampling them.
+# Every package has one source, and only that source may update it:
+#   - A signed package came from a repo; its packager says which one.
+#   - An unsigned one was built locally. Its source is the first match in
+#     core > extra > multilib > AUR > omarchy > blackarch, saved in $PINS by the
+#     first update that sees it.
+# When the source has no newer version, a newer one elsewhere is ignored.
+#
+# A repo upgrade is one atomic transaction, so a single bad package (failed
+# download, file conflict) would otherwise roll back every other upgrade. This
+# retries the transaction, then holds back only the offender (plus the pending
+# packages that depend on it) and upgrades everything else in one transaction.
 #
 # Per-package results are written to $RESULT for `dhms-update` to summarise.
 # Success means the installed version actually changed — not a scraped log
 # line — so download failures and broken AUR builds are reported the same way.
+#
+# --plan exits 0 with updates, 2 without, 1 when the check failed. --tsv prints
+# `update|held <pkg> <old> <new> <source>` lines, then `done` (or `incomplete`
+# when the AUR could not be reached); neither line means the check failed.
 
 set -uo pipefail
+
+PINS="${XDG_STATE_HOME:-$HOME/.local/state}/dhms/package-sources"
+ARCH_REPOS=(core extra multilib)
+
+PLAN=false
+TSV=false
+for arg in "$@"; do
+  case "$arg" in
+  --plan) PLAN=true ;;
+  --tsv) TSV=true ;;
+  *)
+    echo "Usage: pkg-update [--plan [--tsv]]" >&2
+    exit 1
+    ;;
+  esac
+done
+
+# --- package sources -----------------------------------------------------
+declare -A installed=() signer=() pin=() avail=() repos_of=() aur_ver=()
+declare -A source_of=()   # pkg -> repo name, "arch", "aur", "local" or "unknown"
+declare -A new_version=() from=() # pending updates: version and display source
+declare -A held_new=()    # pkg -> why it stays as it is
+declare -A repo_target=() # pending repo updates: pkg -> repo/pkg
+repo_explicit=()          # those pacman would take from another repo by default
+aur_explicit=()           # AUR updates paru skips because a repo has the name
+ignore_repo=()            # must not be touched by the repo upgrade
+ignore_aur=()             # must not be touched by the AUR upgrade
+AUR_OK=true
+
+# vercmp prints -1, 0 or 1. Strictly-greater check for $1 > $2.
+is_newer() {
+  [[ $1 != "$2" && $(vercmp "$1" "$2" 2>/dev/null) == 1 ]]
+}
+
+# Set REPLY to the first of the given repos that ships $1. Not printed: a
+# subshell per installed package would add seconds.
+first_repo() {
+  local pkg=$1 repo
+  shift
+  REPLY=""
+  for repo in "$@"; do
+    [[ -n ${avail[$repo/$pkg]:-} ]] && REPLY=$repo && return 0
+  done
+  return 1
+}
+
+read_installed() {
+  local name version packager validation
+  while IFS=$'\t' read -r name version packager validation; do
+    installed["$name"]=$version
+    if [[ $validation != *Signature* ]]; then
+      signer["$name"]=none
+      continue
+    fi
+    case $packager in
+    *@archlinux.org*) signer["$name"]=arch ;;
+    *@omarchy.org*) signer["$name"]=omarchy ;;
+    *@nullsecurity.net* | *@blackarch.org*) signer["$name"]=blackarch ;;
+    *) signer["$name"]=unknown ;;
+    esac
+  done < <(LC_ALL=C pacman -Qi | awk '
+    { value = $0; sub(/^[^:]*: /, "", value) }
+    /^Name  / { name = value }
+    /^Version  / { version = value }
+    /^Packager  / { packager = value }
+    /^Validated By  / { print name "\t" version "\t" packager "\t" value }')
+}
+
+query_aur() {
+  local -a args=()
+  local pkg out name version i
+  for pkg in "$@"; do args+=(--data-urlencode "arg[]=$pkg"); done
+  for ((i = 0; i < ${#args[@]}; i += 200)); do
+    if ! out=$(curl -fsS -G --connect-timeout 5 --max-time 15 "${args[@]:i:200}" \
+      "https://aur.archlinux.org/rpc/v5/info" 2>/dev/null); then
+      AUR_OK=false
+      return
+    fi
+    while IFS=$'\t' read -r name version; do
+      [[ -n $name ]] && aur_ver["$name"]=$version
+    done < <(jq -r '.results[]? | [.Name, .Version] | @tsv' <<<"$out")
+  done
+}
+
+# Fill the tables above from the sync databases under $1.
+build_plan() {
+  local db=$1 repo pkg version source default want out line old
+  local -a candidates ask_aur=() config_ignored
+  local -A skip=()
+
+  read_installed
+  while read -r repo pkg version _; do
+    avail["$repo/$pkg"]=$version
+    repos_of["$pkg"]+="$repo "
+  done < <(pacman --dbpath "$db" -Sl 2>/dev/null)
+  ((${#installed[@]} > 0 && ${#avail[@]} > 0)) || return 1
+
+  if [[ -f $PINS ]]; then
+    while IFS=$'\t' read -r pkg source; do
+      [[ -n $pkg && -n $source ]] && pin["$pkg"]=$source
+    done <"$PINS"
+  fi
+
+  # Everything but a local build outside the Arch repos has its source now.
+  for pkg in "${!installed[@]}"; do
+    read -ra candidates <<<"${repos_of[$pkg]:-}"
+    case ${signer[$pkg]} in
+    none)
+      source=${pin[$pkg]:-}
+      if [[ -z $source ]] && first_repo "$pkg" "${ARCH_REPOS[@]}"; then
+        source=arch
+      fi
+      [[ -z $source || $source == aur ]] && ask_aur+=("$pkg")
+      ;;
+    unknown)
+      # Signed by a packager we do not know: the repo with this exact version,
+      # else the first one that ships it.
+      source=${candidates[0]:-unknown}
+      for repo in "${candidates[@]}"; do
+        [[ ${avail[$repo/$pkg]} == "${installed[$pkg]}" ]] && source=$repo && break
+      done
+      ;;
+    *) source=${signer[$pkg]} ;;
+    esac
+    source_of["$pkg"]=$source
+  done
+
+  ((${#ask_aur[@]} > 0)) && query_aur "${ask_aur[@]}"
+  for pkg in "${ask_aur[@]}"; do
+    [[ -n ${source_of[$pkg]} ]] && continue
+    if [[ -n ${aur_ver[$pkg]:-} ]]; then
+      source_of["$pkg"]=aur
+    elif [[ $AUR_OK == false ]]; then
+      # The AUR outranks the remaining repos, so nothing can be decided yet.
+      source_of["$pkg"]=unknown
+    elif first_repo "$pkg" omarchy blackarch; then
+      source_of["$pkg"]=$REPLY
+    else
+      source_of["$pkg"]=local
+    fi
+  done
+
+  readarray -t config_ignored < <(pacman-conf IgnorePkg 2>/dev/null)
+  for pkg in "${!installed[@]}"; do
+    for line in "${config_ignored[@]}"; do
+      # shellcheck disable=SC2053 # IgnorePkg entries are globs
+      [[ -n $line && $pkg == $line ]] && skip["$pkg"]=1
+    done
+  done
+
+  for pkg in "${!installed[@]}"; do
+    [[ -n ${skip[$pkg]:-} ]] && ignore_repo+=("$pkg") && continue
+    source=${source_of[$pkg]}
+    old=${installed[$pkg]}
+    read -r default _ <<<"${repos_of[$pkg]:-}" # what `pacman -Su` would use
+    case $source in
+    aur | local | unknown)
+      want=""
+      ignore_repo+=("$pkg")
+      ;;
+    arch) first_repo "$pkg" "${ARCH_REPOS[@]}"; want=$REPLY ;;
+    *) first_repo "$pkg" "$source"; want=$REPLY ;;
+    esac
+
+    case $source in
+    aur)
+      if [[ $AUR_OK == true && -z ${aur_ver[$pkg]:-} ]]; then
+        held_new["$pkg"]="no longer in the AUR"
+      elif [[ -n $default ]] && is_newer "${aur_ver[$pkg]:-$old}" "$old"; then
+        aur_explicit+=("$pkg")
+        new_version["$pkg"]=${aur_ver[$pkg]}
+        from["$pkg"]=AUR
+      fi
+      ;;
+    local) ;;
+    unknown)
+      [[ $AUR_OK == false ]] || ignore_aur+=("$pkg")
+      ;;
+    *)
+      if [[ -z $want ]]; then
+        held_new["$pkg"]="no longer in $source"
+        ignore_repo+=("$pkg")
+        ignore_aur+=("$pkg")
+      elif is_newer "${avail[$want/$pkg]}" "$old"; then
+        repo_target["$pkg"]="$want/$pkg"
+        new_version["$pkg"]=${avail[$want/$pkg]}
+        from["$pkg"]=$want
+        [[ $want == "$default" ]] || repo_explicit+=("$pkg")
+      elif [[ $want != "$default" ]]; then
+        ignore_repo+=("$pkg")
+      fi
+      ;;
+    esac
+  done
+
+  # paru finds updates for AUR packages no repo ships, -git ones included. It
+  # exits 1 both on errors and when there is nothing to do.
+  if [[ $AUR_OK == true ]]; then
+    out=$(timeout 60 paru -Qua 2>&1) || {
+      (($? == 124)) || grep -q '^error' <<<"$out" && AUR_OK=false
+    }
+    while read -r pkg old line version _; do
+      [[ $line == "->" && ${source_of[$pkg]:-} == aur && -z ${skip[$pkg]:-} ]] || continue
+      new_version["$pkg"]=$version
+      from["$pkg"]=AUR
+    done <<<"$out"
+  fi
+  return 0
+}
+
+# Remember the source of each local build. Packages that are gone, or were
+# since replaced by a signed one, drop out.
+save_pins() {
+  local pkg tmp
+  mkdir -p "${PINS%/*}" && tmp=$(mktemp "$PINS.XXXXXX") || return 1
+  for pkg in "${!installed[@]}"; do
+    [[ ${signer[$pkg]} == none ]] || continue
+    case ${source_of[$pkg]} in
+    local | unknown) ;;
+    *) printf '%s\t%s\n' "$pkg" "${source_of[$pkg]}" ;;
+    esac
+  done | sort >"$tmp"
+  mv -f "$tmp" "$PINS"
+}
+
+# `<pkg>` lines of the pending updates: repo ones first, then AUR.
+pending_sorted() {
+  local pkg
+  for pkg in "${!new_version[@]}"; do
+    [[ ${from[$pkg]} == AUR ]] && echo "2 $pkg" || echo "1 $pkg"
+  done | sort | cut -d' ' -f2
+}
+
+print_tsv() {
+  local pkg
+  while IFS= read -r pkg; do
+    [[ -n $pkg ]] && printf 'update\t%s\t%s\t%s\t%s\n' "$pkg" "${installed[$pkg]}" "${new_version[$pkg]}" "${from[$pkg]}"
+  done < <(pending_sorted)
+  for pkg in "${!held_new[@]}"; do
+    printf 'held\t%s\t%s\t-\t%s\n' "$pkg" "${installed[$pkg]}" "${held_new[$pkg]}"
+  done | sort
+  [[ $AUR_OK == true ]] && echo "done" || echo "incomplete"
+}
+
+print_plan() {
+  local pkg
+  if ((${#new_version[@]} > 0)); then
+    gum style --border normal --padding "0 2" "Available updates (${#new_version[@]})"
+    while IFS= read -r pkg; do
+      gum log --level info "$pkg: ${installed[$pkg]} → ${new_version[$pkg]} (${from[$pkg]})"
+    done < <(pending_sorted)
+  else
+    gum log --level info "No updates available."
+  fi
+  for pkg in "${!held_new[@]}"; do
+    gum log --level warn "$pkg: staying at ${installed[$pkg]}, ${held_new[$pkg]}"
+  done
+  [[ $AUR_OK == true ]] || gum log --level warn "The AUR is unreachable, so AUR updates may be missing"
+}
+
+if [[ $PLAN == true ]]; then
+  PLAN_DB="${XDG_CACHE_HOME:-$HOME/.cache}/dhms/pkg-plan-db"
+  mkdir -p "$PLAN_DB" || exit 1
+  # One check at a time: they share the private database.
+  exec 9>"$PLAN_DB.lock"
+  flock -w 120 9 || exit 1
+
+  # checkupdates refreshes a private copy of the sync databases without root.
+  # It exits 2 when nothing is pending; anything else but 0 is a failure.
+  [[ $TSV == true ]] || echo "Checking for updates..."
+  CHECKUPDATES_DB="$PLAN_DB" timeout 90 checkupdates &>/dev/null
+  status=$?
+  if ((status != 0 && status != 2)) || ! build_plan "$PLAN_DB"; then
+    echo "pkg-update: could not check for updates" >&2
+    exit 1
+  fi
+  if [[ $TSV == true ]]; then print_tsv; else print_plan; fi
+  ((${#new_version[@]} > 0)) && exit 0
+  exit 2
+fi
 
 # Per-run scratch file, read by `dhms-update` for its end-of-run summary.
 # Cleared up front so a killed run can't leave a stale summary behind.
@@ -25,76 +314,17 @@ rm -f "$RESULT"
 
 echo -e "\033[38;2;0;204;119mUpdating packages\033[0m"
 
-PIN=""
-AUR_OK=1
-
-EXTRA_REPOS=(blackarch omarchy)
-readarray -t cands < <({
-  for repo in "${EXTRA_REPOS[@]}"; do
-    pacman -Slq "$repo" 2>/dev/null || true
-  done
-} | sort -u | comm -12 - <(pacman -Qm | awk '{print $1}' | sort))
-
-# /usr/bin/vercmp here prints "-1|0|1" to stdout (and exits 0), unlike the
-# stock silent/exit-code variant. Strictly-greater check for $1 > $2.
-is_newer() {
-  [ "$(vercmp "$1" "$2" 2>/dev/null)" = "1" ]
-}
-
-if [ "${#cands[@]}" -gt 0 ]; then
-    declare -A aur_ver=()
-    for ((i = 0; i < ${#cands[@]}; i += 200)); do
-      batch=("${cands[@]:i:200}")
-      url="https://aur.archlinux.org/rpc/v5/info?$(printf 'arg[]=%s&' "${batch[@]}")"
-      if out=$(curl -fsS --connect-timeout 5 --max-time 15 "$url"); then
-        while read -r name version; do
-          [ -n "$name" ] && aur_ver["$name"]=$version
-        done < <(jq -r '.results[]? | [.Name, .Version] | @tsv' <<<"$out")
-      else
-        AUR_OK=0
-        break
-      fi
-    done
-
-    local_version() {
-      pacman -Q "$1" 2>/dev/null | awk '{print $2}'
-    }
-
-    if [ "$AUR_OK" -eq 0 ]; then
-      # AUR unreachable → pin everything so a stale repo never overrides an
-      # AUR-managed package (official > AUR > omarchy > blackarch priority).
-      PIN=$(printf '%s\n' "${cands[@]}" | paste -sd, -)
-    else
-      # Version-aware pinning: pin out of the repo upgrade only when the AUR
-      # version is strictly newer than the installed one (i.e. the AUR phase
-      # can actually deliver the upgrade). If the AUR lags or only the repo
-      # bumped (e.g. epoch-only rebuild like omarchy's libfprint-git), leave
-      # the package to the repo upgrade so it isn't stranded.
-      pinned=()
-      for cand in "${cands[@]}"; do
-        installed=$(local_version "$cand")
-        if [ -n "${aur_ver[$cand]:-}" ] && is_newer "${aur_ver[$cand]}" "$installed"; then
-          pinned+=("$cand")
-        fi
-      done
-      if [ "${#pinned[@]}" -gt 0 ]; then
-        PIN=$(IFS=,; echo "${pinned[*]}")
-      fi
-    fi
-fi
-
-declare -A pinned_set=()
-if [ -n "$PIN" ]; then
-  IFS=, read -ra pin_list <<<"$PIN"
-  for pkg in "${pin_list[@]}"; do
-    [ -n "$pkg" ] && pinned_set["$pkg"]=1
-  done
-fi
-
 # --- sync + accounting baseline ------------------------------------------
 gum log --level info "Syncing package databases"
 sudo pacman -Sy --noconfirm ||
   gum log --level warn "pacman -Sy failed, upgrading against the current sync databases"
+
+if ! build_plan "$(pacman-conf DBPath)"; then
+  gum log --level error "Could not read the package databases; nothing was upgraded"
+  exit 1
+fi
+save_pins || gum log --level warn "Could not save package sources to $PINS"
+[[ $AUR_OK == true ]] || gum log --level warn "The AUR is unreachable; its packages stay as they are"
 
 SNAP_BEFORE=$(mktemp)
 TMP_RESULT=$(mktemp)
@@ -105,12 +335,8 @@ trap 'rm -f "$SNAP_BEFORE" "$SNAP_AFTER" "$TMP_RESULT" "$CAND" "$PACMAN_OUT"' EX
 
 pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_BEFORE"
 
-# Everything that is upgradable before the run: repo upgrades plus AUR ones.
-# paru -Qua hits the AUR RPC, so cap it and treat a miss as "no AUR data".
-{
-  pacman -Qu 2>/dev/null
-  timeout 30 paru -Qua 2>/dev/null
-} | awk '{print $1}' | sort -u >"$CAND"
+# Everything the plan wants to upgrade.
+pending_sorted >"$CAND"
 
 # A .part file that is already full size but corrupt (left by an interrupted
 # download) can never be resumed: the mirror answers 416 and pacman fails with
@@ -160,16 +386,15 @@ blamed_packages() {
 # packages that must move together (a library and its rebuilt users).
 upgrade_without_offenders() {
   local -A pending=()
+  local -a targets
   local pkg before ignore
-  while IFS= read -r pkg; do
-    [ -n "$pkg" ] && [ -z "${pinned_set[$pkg]:-}" ] && pending["$pkg"]=1
-  done < <(pacman -Qu 2>/dev/null | awk '{print $1}')
+  for pkg in "${!repo_target[@]}"; do pending["$pkg"]=1; done
 
   # Download failures don't name the package, so fetch each one on its own.
   # -dd: only this package, not its dependencies. Nothing is installed.
   for pkg in "${!pending[@]}"; do
     # shellcheck disable=SC2024 # the scratch file belongs to the user, not root
-    if ! sudo env LC_ALL=C pacman -Swdd --noconfirm "$pkg" &>"$PACMAN_OUT"; then
+    if ! sudo env LC_ALL=C pacman -Swdd --noconfirm "${repo_target[$pkg]}" &>"$PACMAN_OUT"; then
       gum log --level error "Could not download $pkg: $(grep -m1 '^error:' "$PACMAN_OUT")"
       hold_back "$pkg"
     fi
@@ -177,11 +402,14 @@ upgrade_without_offenders() {
 
   # Each failed round must hold back something new, so this always ends.
   while ((${#held[@]} < ${#pending[@]})); do
-    ignore=$(IFS=,; echo "${!held[*]}")
-    ignore="${PIN:+$PIN,}$ignore"
+    ignore=$(IFS=,; echo "${ignore_repo[*]},${!held[*]}")
+    targets=()
+    for pkg in "${repo_explicit[@]}"; do
+      [ -n "${held[$pkg]:-}" ] || targets+=("${repo_target[$pkg]}")
+    done
     ((${#held[@]} > 0)) && gum log --level warn "Holding back: ${!held[*]}"
 
-    if sudo env LC_ALL=C pacman -Su --noconfirm --ignore="$ignore" 2>&1 | tee "$PACMAN_OUT"; then
+    if sudo env LC_ALL=C pacman -Su --noconfirm --ignore="$ignore" "${targets[@]}" 2>&1 | tee "$PACMAN_OUT"; then
       return 0
     fi
 
@@ -198,7 +426,9 @@ upgrade_without_offenders() {
 
 # --- repo upgrade --------------------------------------------------------
 repo_args=(-Su --noconfirm)
-[ -n "$PIN" ] && repo_args+=(--ignore="$PIN")
+((${#ignore_repo[@]} > 0)) && repo_args+=(--ignore="$(IFS=,; echo "${ignore_repo[*]}")")
+# Named with their repo, or pacman would take them from an earlier one.
+for pkg in "${repo_explicit[@]}"; do repo_args+=("${repo_target[$pkg]}"); done
 
 repo_ok=false
 for attempt in 1 2 3; do
@@ -223,8 +453,15 @@ fi
 # Never skipped, even when the repo phase failed. --nobatchinstall installs
 # each build as it finishes and --nofailfast keeps going after a broken build.
 gum log --level info "Upgrading AUR packages"
-paru -Sua --noconfirm --cleanafter --nobatchinstall --nofailfast ||
+aur_args=(--noconfirm --cleanafter --nobatchinstall --nofailfast)
+((${#ignore_aur[@]} > 0)) && aur_args+=(--ignore="$(IFS=,; echo "${ignore_aur[*]}")")
+paru -Sua "${aur_args[@]}" ||
   gum log --level warn "Some AUR packages failed to upgrade, continuing"
+# paru skips an AUR build when a repo ships the same name, so ask for it.
+if ((${#aur_explicit[@]} > 0)); then
+  paru -S "${aur_args[@]}" "${aur_explicit[@]/#/aur/}" ||
+    gum log --level warn "Some AUR packages failed to upgrade, continuing"
+fi
 
 # --- per-package result --------------------------------------------------
 pacman -Q | awk '{print $1"\t"$2}' >"$SNAP_AFTER"
@@ -250,6 +487,9 @@ while IFS= read -r name; do
     failed_names+=("$name")
   fi
 done <"$CAND"
+for name in "${!held_new[@]}"; do
+  printf 'held\t%s\t%s\t%s\n' "$name" "${installed[$name]}" "${held_new[$name]}" >>"$TMP_RESULT"
+done
 mv -f "$TMP_RESULT" "$RESULT"
 
 if ((ok_count > 0)); then

@@ -4,4 +4,6 @@
 
 # Closes all client windows reported by hyprctl; unsaved work in them is lost.
 
-hyprctl clients -j | jq -r '.[] | .address' | while read -r addr; do hyprctl dispatch closewindow address:"$addr"; done
+hyprctl clients -j | jq -r '.[] | .address' | while read -r addr; do
+  hyprctl dispatch "hl.dsp.window.close({ window = \"address:$addr\" })"
+done

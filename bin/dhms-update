@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# dhms:summary=Update dhmsDots (branch-aware), keyrings, packages, firmware, then run migrations; `log` lists last run's packages and its log file
+# dhms:summary=Update dhmsDots (branch-aware), keyrings, packages, firmware, then run migrations; `plan` lists available updates and offers to install them, `log` lists last run's packages and its log file
 # dhms:group=system
 # dhms:name=update
-# dhms:args=[log]
-# dhms:examples=dhms-update log
+# dhms:args=[plan|log]
+# dhms:examples=dhms-update plan | dhms-update log
 # dhms:requires-sudo=true
 
 DOTFILES="$HOME/.dhmsDots"
@@ -158,6 +158,7 @@ show_update_log() {
       case "$status" in
       ok) gum log --level info "$pkg: $old → $new" ;;
       fail) gum log --level error "$pkg: failed to update (still $old)" ;;
+      held) gum log --level warn "$pkg: staying at $old, $new" ;;
       esac
     done <"$RESULT"
     return
@@ -200,6 +201,13 @@ show_update_log() {
 post_update() {
   show_update_log
 
+  # Before the reboot question, so the icon is right even if that gets a No.
+  # The recheck brings it back when something is still waiting to be updated.
+  if ((${#FAILED_STEPS[@]} == 0)) && ! has_failed_packages; then
+    dhms-shell -q dhms.system-update clear || true
+  fi
+  dhms-shell -q dhms.system-update refresh || true
+
   # Kernel-agnostic reboot check: any /boot/vmlinuz-* newer than boot time
   # (no hardcoded kernel flavor — zen/mainline/lts all covered). NVIDIA
   # module for the RUNNING kernel is checked the same way.
@@ -219,7 +227,6 @@ post_update() {
       reboot --no-wall
     fi
   else
-    dhms-shell -q dhms.system-update refresh || true
     if ((${#FAILED_STEPS[@]} > 0)) || has_failed_packages; then
       dhms-notification-send "Update finished with failures" || true
     else
@@ -228,11 +235,50 @@ post_update() {
   fi
 }
 
-if [[ "${1:-}" == "log" ]]; then
+# List the available updates and offer to install them. The bar's update icon
+# opens this in dhms-terminal, not dhms-floating-terminal: that one waits for a
+# keypress at the end, and Quit should close the window.
+show_update_plan() {
+  local status
+  show-logo
+  pkg-update --plan
+  status=$?
+
+  if ((status == 2)); then
+    dhms-shell -q dhms.system-update refresh
+    show-done
+    return 0
+  elif ((status != 0)); then
+    gum log --level error "Could not check for updates. Is the network up?"
+    show-done
+    return 1
+  fi
+
+  echo
+  if gum confirm "Update these packages?" --affirmative "Update" --negative "Quit"; then
+    # Started by Hyprland: systemd kills whatever this window started itself,
+    # even in its own session, as soon as the window closes.
+    hyprctl dispatch 'hl.dsp.exec_cmd("dhms-floating-terminal dhms-update")' >/dev/null
+  fi
+}
+
+case "${1:-}" in
+"") ;;
+plan)
+  show_update_plan
+  exit
+  ;;
+log)
   show_update_log
   [ -f "$LOG_LATEST" ] && gum log --level info "Full log: $(realpath "$LOG_LATEST")"
   exit 0
-fi
+  ;;
+*)
+  # A mistyped argument must not start a full update.
+  echo "Usage: dhms-update [plan|log]" >&2
+  exit 1
+  ;;
+esac
 
 # Set only for the logged child, so it does not wrap itself again.
 [ -n "${DHMS_UPDATE_LOG:-}" ] || run_logged "$@"

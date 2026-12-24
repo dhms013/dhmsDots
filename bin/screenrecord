@@ -222,7 +222,7 @@ stop_screenrecording() {
 }
 
 toggle_screenrecording_indicator() {
-  pkill -RTMIN+8 waybar
+  dhms-shell -q dhms.indicators refresh
 }
 
 screenrecording_active() {

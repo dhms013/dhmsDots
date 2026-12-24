@@ -409,19 +409,27 @@ Item {
   }
 
   // Try to focus an existing Hyprland window matching the notification's
-  // sender. Case-insensitive class matching runs inline over `hyprctl -j
-  // clients` (replaces omarchy's helper script).
+  // sender. Names are compared by letters and digits only: an equal class wins,
+  // else one containing the app name ("Brave" -> "brave-browser").
   function focusApp(entry) {
     if (!entry || !entry.app) return
-    var script = "addr=$(hyprctl -j clients 2>/dev/null | jq -r --arg c "
-      + Util.shellQuote(String(entry.app))
-      + " '.[] | select((.class|ascii_downcase) == ($c|ascii_downcase)) | .address' | head -n1); "
-      + "[[ -n $addr ]] && hyprctl dispatch focuswindow \"address:$addr\" >/dev/null 2>&1"
-    focusAppProc.command = ["bash", "-c", script]
+    var script = "addr=$(hyprctl -j clients | jq -r --arg app \"$1\" '"
+      + "def key: ascii_downcase | gsub(\"[^a-z0-9]\"; \"\"); ($app | key) as $k | select($k != \"\") | "
+      + "first((.[] | select((.class | key) == $k)), (.[] | select(.class | key | contains($k)))) | .address'); "
+      + "[[ -n $addr ]] || exit 0; "
+      + "result=$(hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$addr\\\" })\" 2>&1); "
+      + "[[ $result == ok ]] || echo \"$result\" >&2"
+    focusAppProc.command = ["bash", "-c", script, "focus-app", String(entry.app)]
     focusAppProc.running = true
   }
 
-  Process { id: focusAppProc; running: false }
+  Process {
+    id: focusAppProc
+    running: false
+    stderr: StdioCollector {
+      onStreamFinished: if (text.trim()) console.warn("focus app failed:", text.trim())
+    }
+  }
 
   Process {
     id: ensureDirsProc

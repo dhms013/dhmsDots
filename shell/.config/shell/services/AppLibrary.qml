@@ -23,6 +23,9 @@ Item {
   property var iconIndex: ({})
   property var pendingIconIndex: ({})
 
+  // The app ids the last scans covered, to tell real changes from noise.
+  property string scannedAppIds: ""
+
   property int launchSerial: 0
   property int launchToplevelCount: 0
   property var launchActiveToplevel: null
@@ -69,9 +72,18 @@ Item {
   }
 
   // The shell may start before first-install packages have finished placing
-  // their icons; consumers call this when they open so icons appear live.
+  // their icons; consumers call this when they open so icons appear live. Also
+  // re-reads the hidden flags, which can change without the app ids changing.
   function refreshIcons() {
     if (!iconIndexScan.running) iconIndexScan.running = true
+    if (!hiddenEntryScan.running) hiddenEntryScan.running = true
+  }
+
+  function appIds() {
+    var values = DesktopEntries.applications.values || []
+    var ids = []
+    for (var i = 0; i < values.length; i++) ids.push(String(values[i].id || ""))
+    return ids.sort().join("\n")
   }
 
   function launch(desktopId, name) {
@@ -228,11 +240,22 @@ Item {
   }
 
   // Coalesces bursts of app-list changes (a package install touches many
-  // entries) into a single rescan.
+  // entries) into a single rescan. Quickshell also reports changes that leave
+  // the list as it was, so scan only when the ids differ.
   Timer {
-    id: iconIndexDebounce
+    id: appScanDebounce
     interval: 750
-    onTriggered: if (!iconIndexScan.running) iconIndexScan.running = true
+    onTriggered: {
+      if (hiddenEntryScan.running || iconIndexScan.running) {
+        appScanDebounce.restart()
+        return
+      }
+      var ids = root.appIds()
+      if (ids === root.scannedAppIds) return
+      root.scannedAppIds = ids
+      hiddenEntryScan.running = true
+      iconIndexScan.running = true
+    }
   }
 
   FileView {
@@ -285,8 +308,7 @@ Item {
   Connections {
     target: DesktopEntries.applications
     function onValuesChanged() {
-      hiddenEntryScan.running = true
-      iconIndexDebounce.restart()
+      appScanDebounce.restart()
       root.appsChanged()
     }
   }

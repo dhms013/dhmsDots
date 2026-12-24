@@ -30,9 +30,10 @@ BarIndicator {
 
     }
 
-    // Auto-refresh like StayAwake: poll every 5s + re-probe after click
+    // `screenrecord` asks for a refresh when it starts or stops; the poll only
+    // catches a recorder that crashed or was started some other way.
     Timer {
-        interval: 1000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: refresh()
