@@ -11,6 +11,7 @@ startup and skips Markdown files and subdirectories.
 | `drives` | `iso2sd`, `format-drive` (sudo `dd`/`parted`/`mkfs.exfat`) |
 | `git` | `gp`, `gpr`, `gcp`, `gcpp` |
 | `herdr` | `codex` wrapper, `hdl`, `hds`, `hdlm`, `hsl` |
+| `hermes` | `hermes` wrapper so Shift+Enter works in the TUI inside Herdr |
 | `ssh-port-forwarding` | `fip`, `dip`, `lip` |
 | `tmux` | `tdl` (requires `$TMUX`/`$TMUX_PANE`) |
 | `transcoding` | ffmpeg and ImageMagick helpers |

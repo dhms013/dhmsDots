@@ -52,7 +52,7 @@ function internetPingReadable(samples, connectivity) {
   return values.length > 0
 }
 
-var captivePortalUrl = "http://ping.archlinux.org/nm-check.txt"
+var captivePortalUrl = "http://detectportal.firefox.com/success.txt"
 
 function formatHeaderSpeed(mbps) {
   var v = parseInt(mbps, 10)

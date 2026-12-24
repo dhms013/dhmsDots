@@ -1,0 +1,12 @@
+# shellcheck shell=bash
+
+# Herdr sends Shift+Enter as plain Enter unless the app asks for extended keys,
+# and the Hermes TUI only asks on terminals it knows. Herdr isn't one of them, so
+# present it as tmux, which Hermes handles the same way.
+hermes() {
+  if [[ ${TERM_PROGRAM:-} == herdr ]]; then
+    TERM_PROGRAM=tmux command hermes "$@"
+  else
+    command hermes "$@"
+  fi
+}
