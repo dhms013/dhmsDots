@@ -55,9 +55,9 @@ gcpp() {
   gadd . && gcm "$COMMIT_MSSG" && gp && gco main && gm origin/"$CURRENT_BRANCH" && gp && gco "$CURRENT_BRANCH"
 }
 
-# Create a PR from the current branch, then optionally merge it.
-# Usage: gprc [base-branch]   (default: the default branch on origin)
-gprc() {
+# Git pull request create: open a PR from the current branch, then optionally merge it.
+# Usage: gcpr [base-branch]   (default: the default branch on origin)
+gcpr() {
   local base="$1" head refs default_branch remote_sha changes ahead title body url
 
   head=$(git branch --show-current) || return 1
@@ -72,7 +72,7 @@ gprc() {
   base="${base:-$default_branch}"
 
   if [ -z "$base" ]; then
-    echo "Error: No base branch found. Usage: gprc <base-branch>" >&2
+    echo "Error: No base branch found. Usage: gcpr <base-branch>" >&2
     return 1
   fi
   if [ "$head" = "$base" ]; then

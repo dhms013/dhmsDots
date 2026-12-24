@@ -9,7 +9,7 @@ startup and skips Markdown files and subdirectories.
 |------|----------|
 | `compression` | `compress`, `decompress` |
 | `drives` | `iso2sd`, `format-drive` (sudo `dd`/`parted`/`mkfs.exfat`) |
-| `git` | `gp`, `gpr`, `gcp`, `gcpp`, `gprc` (create a PR with `gh`, then optionally merge it) |
+| `git` | `gp`, `gpr`, `gcp`, `gcpp`, `gcpr` (create a PR with `gh`, then optionally merge it) |
 | `herdr` | `codex` wrapper, `hdl`, `hds`, `hdlm`, `hsl` |
 | `hermes` | `hermes` wrapper so Shift+Enter works in the TUI inside Herdr |
 | `ssh-port-forwarding` | `fip`, `dip`, `lip` |
