@@ -10,7 +10,7 @@ self-contained theme: a `colors.toml` palette, optional static configs, a
 | --- | --- | --- | --- |
 | [catppuccin](catppuccin/README.md) | dark, blue `#89b4fa` | 6 stills | ships `btop.theme`, `icons.theme`, `vscode.json` |
 | [city-783](city-783/README.md) | dark, red `#ad2222` | 2 stills | ships Ghostty/Kitty/Hyprland overrides |
-| [dhms](dhms/README.md) | dark, green `#00995c` | 13 stills | default theme; most static overrides |
+| [dhms](dhms/README.md) | dark, green `#018854` | 13 stills | default theme; all app configs rendered |
 | [nord](nord/README.md) | dark, blue `#81a1c1` | 7 stills | ships `btop.theme`, `neovim.lua`, `vscode.json` |
 | [nordic-nightfall](nordic-nightfall/README.md) | dark, cold blue `#82a3bd` | 6 WebP + 6 MP4 | animated wallpapers |
 | [omaled](omaled/README.md) | dark, red `#860111` | 6 WebP | lock-screen assets |
@@ -32,8 +32,8 @@ files into the generated `~/.config/themes/current/theme/` and renders the
 missing files from [../themed/](../themed/README.md). Files shipped here with
 an output name matching a template take precedence over that template.
 
-`packages/scripts/theme.sh` points `current/theme` at the initial theme (`dhms`)
-at install time; after the first `theme-set` it is a generated directory.
+`packages/scripts/theme.sh` renders the initial theme (`dhms`) into
+`current/theme` at install time; `theme-set` replaces that directory.
 `current/background` points into the active theme's `backgrounds/` and feeds
 the shell, lock screen, and image picker. Consumer links are listed in the
 [themes root](../README.md).

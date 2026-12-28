@@ -226,7 +226,8 @@ SCOPES
 }
 
 yazi_theme() {
-  local section
+  local section gray=gray folder=${palette[accent]}
+  [[ ${palette[mode]} == light ]] && gray=darkgray
   printf '%s\n' "$marker"
   cat <<TOML
 [mgr]
@@ -246,6 +247,45 @@ TOML
   for section in which confirm spot pick input cmp tasks help; do
     printf '[%s]\nborder = { fg = "%s" }\n' "$section" "${palette[accent]}"
   done
+  # Folders use the accent. Yazi cannot prepend filetype rules, so this is its
+  # full default list (26.9.1) with only the last color changed. The icons keep
+  # Yazi's glyphs; links, sticky and dummy folders keep its special icons.
+  cat <<TOML
+[filetype]
+rules = [
+  { mime = "**/image/*", fg = "yellow" },
+  { mime = "**/{audio,video}/*", fg = "magenta" },
+  { mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "red" },
+  { mime = "**/application/{pdf,doc,rtf}", fg = "cyan" },
+  { mime = "vfs/{absent,stale}", fg = "$gray" },
+  { url = "*", is = "orphan", bg = "red" },
+  { url = "*", is = "exec", fg = "green" },
+  { url = "*", is = "dummy", bg = "red" },
+  { url = "*/", is = "dummy", bg = "red" },
+  { url = "*/", fg = "$folder" },
+]
+[icon]
+prepend_dirs = [
+  { name = ".config", text = "\uE5FC", fg = "$folder" },
+  { name = ".git", text = "\uE5FB", fg = "$folder" },
+  { name = ".github", text = "\uE5FD", fg = "$folder" },
+  { name = ".npm", text = "\uE5FA", fg = "$folder" },
+  { name = "Desktop", text = "\uF108", fg = "$folder" },
+  { name = "Development", text = "\uE70C", fg = "$folder" },
+  { name = "Documents", text = "\uF401", fg = "$folder" },
+  { name = "Downloads", text = "\uF498", fg = "$folder" },
+  { name = "Library", text = "\uEB9C", fg = "$folder" },
+  { name = "Movies", text = "\uF447", fg = "$folder" },
+  { name = "Music", text = "\uF025", fg = "$folder" },
+  { name = "Pictures", text = "\uE244", fg = "$folder" },
+  { name = "Public", text = "\uF42B", fg = "$folder" },
+  { name = "Videos", text = "\uF447", fg = "$folder" },
+]
+prepend_conds = [
+  { if = "dir & hovered & !(link | sticky | dummy)", text = "\uE5FE", fg = "$folder" },
+  { if = "dir & !(link | sticky | dummy)", text = "\uE5FF", fg = "$folder" },
+]
+TOML
 }
 
 discover_processes() {
