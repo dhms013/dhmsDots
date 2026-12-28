@@ -1,31 +1,39 @@
+# OmaLED's black-and-red palette in green: each red keeps its perceived
+# lightness and moves to emerald (OKLCH hue 158) on true black.
 mode = "dark"
 
-accent               = "#00995c"
-selection            = "#12301f"
-muted                = "#3b5a4a"
+# Lighter than OmaLED's: the prompt, menus and Yazi folders draw text in it.
+accent               = "#018854"
+# Darker than selection_background: btop puts accent text on top of it.
+selection            = "#002e19"
+selection_background = "#035332"
+selection_foreground = "#bce1ca"
+# Lighter than OmaLED's so comments stay visible.
+muted                = "#03653e"
 
-background           = "#0a100c"
-dark_background      = "#060b08"
-darker_background    = "#030503"
-lighter_background   = "#15241b"
+background           = "#000000"
+dark_background      = "#000000"
+darker_background    = "#000000"
+lighter_background   = "#001a0e"
 
-foreground           = "#a3bfae"
-dark_foreground      = "#5e7d6b"
-light_foreground     = "#bcd5c6"
-bright_foreground    = "#dbeadd"
+foreground           = "#07ad6d"
+dark_foreground      = "#05935b"
+light_foreground     = "#54be87"
+bright_foreground    = "#bce1ca"
 
+# Red stays red so errors and deletions remain visible.
 red                  = "#c9605f"
-yellow               = "#c9ab5e"
-orange               = "#cd8b52"
-green                = "#7fae6f"
-cyan                 = "#53b8ab"
-blue                 = "#6e9fc0"
-magenta              = "#b57fa3"
-brown                = "#8a6d4a"
+yellow               = "#07ad6d"
+orange               = "#06a366"
+green                = "#05935b"
+cyan                 = "#54be87"
+blue                 = "#018854"
+magenta              = "#8dcfa8"
+brown                = "#03653e"
 
 bright_red           = "#de7d7d"
-bright_yellow        = "#dfca85"
-bright_green         = "#93c98a"
-bright_cyan          = "#7fd4c8"
-bright_blue          = "#8fbfdb"
-bright_magenta       = "#ca9db9"
+bright_yellow        = "#bce1ca"
+bright_green         = "#06a366"
+bright_cyan          = "#8dcfa8"
+bright_blue          = "#06a366"
+bright_magenta       = "#bce1ca"

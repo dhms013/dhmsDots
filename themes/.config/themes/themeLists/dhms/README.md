@@ -1,20 +1,20 @@
 # dhms theme
 
-The default theme: `#0a100c` base, `#a3bfae` foreground, `#00995c` accent.
+The default theme: [OmaLED](../omaled/README.md)'s palette in green. `#000000`
+base, `#07ad6d` foreground, `#018854` accent; red is kept for errors only.
 `packages/scripts/theme.sh` selects it on a fresh install.
 
 ## Contents
-`colors.toml`, `btop.theme`, `icons.theme`, `ghostty.conf`, `kitty.conf`,
-`hyprland.conf`, `hyprland-preview-share-picker.css`, `neovim.lua`,
-`starship.toml`, `preview.png`, [backgrounds/](backgrounds/README.md) (13 stills).
+`colors.toml`, `icons.theme`, `preview.png`,
+[backgrounds/](backgrounds/README.md) (13 stills).
 
 ## Live config
 `stow themes` installs the source at `~/.config/themes/themeLists/dhms/`;
-`theme-set dhms` copies it into gitignored `current/theme/`. All shipped
-consumer files override their renders from [../../themed/](../../themed/README.md);
-`foot.ini`, `shell.toml`, `zen.css`, and `chromium.theme` are rendered. The
-snapshot feeds btop, terminals, Hyprland, shell, nvim, starship, and browser as
-listed in the [themes root](../../README.md).
+`theme-set dhms` copies it into gitignored `current/theme/`. `colors.toml` is the
+only color source: every app config is rendered from
+[../../themed/](../../themed/README.md). The snapshot feeds btop, terminals,
+Hyprland, shell, nvim, starship, and browser as listed in the
+[themes root](../../README.md).
 
 ## Integration
 `theme-template` picks the first wallpaper into `current/background` and pushes

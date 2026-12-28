@@ -23,9 +23,9 @@ themes/.config/themes/           -> ~/.config/themes/
 
 `stow themes` maps this directory to `~/.config/themes/`. Only `themed/` and
 `themeLists/` are tracked. `packages/scripts/theme.sh` creates `current/` and
-points `current/theme` at the initial themeList; `theme-set` then replaces that
-link with a snapshot built from the chosen themeList (static files copied,
-missing files rendered from templates).
+renders the initial theme into `current/theme`; `theme-set` then replaces it
+with a snapshot built from the chosen themeList (static files copied, missing
+files rendered from templates).
 
 | Consumer | Live path fed by `current/` |
 | --- | --- |
@@ -54,8 +54,8 @@ missing files rendered from templates).
 
 ## Generated state
 
-`themes/.config/themes/current/` is gitignored. `current/theme` starts as a
-symlink to a themeList and becomes a generated directory after `theme-set`;
+`themes/.config/themes/current/` is gitignored. `current/theme` is a
+generated directory, first rendered by `theme.sh` and replaced by `theme-set`;
 `theme.name`, `background`, and `next-theme` are also generated. Picker
 previews are cached under `~/.cache/dhms/theme-selector/`, not in the repo.
 The committed `preview.png` files in `themeLists/` are sources.
