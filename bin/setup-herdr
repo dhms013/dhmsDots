@@ -1,0 +1,78 @@
+#!/bin/bash
+
+# dhms:summary=Register the agent-toasts plugin and agent integrations with Herdr, then check them
+# dhms:group=setup
+# dhms:name=herdr
+# dhms:examples=dhms setup herdr
+
+# Herdr keeps both outside the repo, so every machine needs this once: stowing
+# the plugin files does not register them. Safe to rerun; anything already in
+# place is left alone. Never prompts, because migrations run it unattended.
+
+plugin="${DHMSDOTS_PATH:-$HOME/.dhmsDots}/herdr/.config/herdr/plugins/agent-toasts"
+
+if ! command -v herdr >/dev/null; then
+  gum log --level warn "Herdr is not installed. Once it is, run: dhms setup herdr"
+  exit 0
+fi
+
+plugins=$(herdr plugin list 2>&1)
+if [[ $plugins == *"[local:$plugin]"* ]]; then
+  gum log --level info "Herdr plugin agent-toasts: already registered"
+elif output=$(herdr plugin link "$plugin" 2>&1); then
+  gum log --level info "Herdr plugin agent-toasts: registered"
+else
+  gum log --level error "Herdr plugin agent-toasts: $output"
+  exit 1
+fi
+
+# The integrations report which chat runs in a pane; the toasts need that for
+# the chat title. An agent that was never started has no config directory yet,
+# and Herdr refuses to install into it, so that is only a warning.
+integrations=$(herdr integration status 2>&1)
+for agent in claude codex opencode hermes; do
+  command -v "$agent" >/dev/null || continue
+  if grep -q "^$agent: current" <<<"$integrations"; then
+    gum log --level info "Herdr integration for $agent: already installed"
+  elif output=$(herdr integration install "$agent" 2>&1); then
+    gum log --level info "Herdr integration for $agent: installed, restart $agent to use it"
+  else
+    gum log --level warn "Herdr integration for $agent: $output. Start $agent once, then run: dhms setup herdr"
+  fi
+done
+
+# Check that the plugin can work, rather than trusting the steps above.
+problems=()
+plugins=$(herdr plugin list 2>&1)
+if ! grep -F "[local:$plugin]" <<<"$plugins" | grep -qw enabled; then
+  problems+=("it is not enabled, run: herdr plugin enable dhms.agent-toasts")
+fi
+for file in herdr-plugin.toml notify.sh session-title.sh; do
+  [[ -r $plugin/$file ]] || problems+=("$file is missing from $plugin")
+done
+for cmd in jq sqlite3 flock hyprctl; do
+  command -v "$cmd" >/dev/null || problems+=("$cmd is not installed")
+done
+[[ -x ${plugin%/herdr/.config/*}/bin/dhms-notification-send ]] || problems+=("dhms-notification-send is missing")
+
+if ((${#problems[@]} > 0)); then
+  for problem in "${problems[@]}"; do
+    gum log --level error "Herdr plugin agent-toasts: $problem"
+  done
+  exit 1
+fi
+gum log --level info "Herdr plugin agent-toasts: enabled, nothing missing"
+
+# How it did for real, if the Herdr server is running and has run it. A failure
+# here can concern a single chat, so it is only a warning.
+logs=$(herdr plugin log list --plugin dhms.agent-toasts --limit 50 2>/dev/null)
+read -r runs failed < <(jq -r '[.result.logs[]?] | "\(length) \(map(select(.status == "failed")) | length)"' <<<"$logs" 2>/dev/null)
+if ((${runs:-0} == 0)); then
+  gum log --level info "Herdr plugin agent-toasts: no runs yet, let an agent finish to see a toast"
+elif ((failed == 0)); then
+  gum log --level info "Herdr plugin agent-toasts: last $runs runs succeeded"
+else
+  reason=$(jq -r '[.result.logs[] | select(.status == "failed")] | last | .stderr | split("\n")[0]' <<<"$logs")
+  gum log --level warn "Herdr plugin agent-toasts: $failed of the last $runs runs failed, most recently: $reason"
+fi
+exit 0

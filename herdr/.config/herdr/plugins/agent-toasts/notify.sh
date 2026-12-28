@@ -35,6 +35,8 @@ source_pane() {
   "$herdr_bin" agent list | jq -c --arg p "$pane_id" \
     '[.result.agents[] | select(.pane_id == $p)] | if length == 1 then .[0] else empty end'
 }
+# The terminal title stands in for a missing session id, except for Hermes: its
+# title also changes with the status and when a new chat gets its name.
 generation() {
   jq -ce --arg kind "$kind" '
     select(.terminal_id != null and .terminal_id != "") |
@@ -43,7 +45,7 @@ generation() {
       .agent_status == "done"
     else .agent_status == "blocked" end) |
     {terminal_id, agent, session: .agent_session,
-      terminal_title: (if .agent_session == null then .terminal_title_stripped else null end),
+      terminal_title: (if .agent_session == null and .agent != "hermes" then .terminal_title_stripped else null end),
       kind: $kind, generation: .state_change_seq}' <<<"$1"
 }
 pane=$(source_pane)

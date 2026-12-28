@@ -15,7 +15,9 @@ The manifest declares `id = "dhms.agent-toasts"`, version `0.1.0`,
 `min_herdr_version = "0.9.1"`, and one event: `pane.agent_status_changed` →
 `bash notify.sh`. Herdr copies that registration into `../plugins.json` with
 absolute `manifest_path`/`plugin_root` pointing at this checkout, so the
-registry must be regenerated on a new machine.
+registry must be regenerated on a new machine:
+[`bin/setup-herdr`](../../../../bin/setup-herdr) does that. Stowing alone does not
+register a plugin.
 
 ## Live config
 

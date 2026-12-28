@@ -249,7 +249,7 @@ show_update_plan() {
     show-done
     return 0
   elif ((status != 0)); then
-    gum log --level error "Could not check for updates. Is the network up?"
+    gum log --level error "No update list: the check failed, see the reason above."
     show-done
     return 1
   fi
