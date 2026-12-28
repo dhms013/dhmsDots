@@ -88,4 +88,5 @@ restart_terminal() {
 
 stow_dotfiles
 copy_extra_configs
+"$DOTFILES_DIR/bin/setup-herdr" || echo "==> Herdr setup failed, rerun it with: dhms setup herdr"
 restart_terminal

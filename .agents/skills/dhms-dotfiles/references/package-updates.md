@@ -63,6 +63,16 @@ comments is not proof that the branch ever runs.
   blocked update shows up as a failure or keeps the icon lit.
 - If a source drops a package, keep the installed version and report it. If
   the AUR is unreachable, pin nothing and hold the affected packages.
+- A Wi-Fi login page can be saved as `<repo>.db` or `<repo>.db.sig`. A bad
+  signature fails every later sync; a bad database counts as up to date and
+  hides updates. `pkg-update --plan` deletes such files from its private copy
+  (`~/.cache/dhms/pkg-plan-db`). It does not clean `/var/lib/pacman/sync`: check
+  there with `file /var/lib/pacman/sync/*` if a real sync reports `GPGME error`.
+- One unreachable repo must not fail the whole list: `--plan` uses that repo's
+  last copy, names it, and ends the `--tsv` output with `incomplete`.
+- `checkupdates` hides pacman's errors. For the reason, run `fakeroot -- pacman
+  -Sy --disable-sandbox-filesystem --dbpath <copy> --logfile /dev/null` on a
+  copy of the private database.
 - `dhms-update` must run unattended apart from its branch choice, the sudo
   password and the reboot question. Keep previews and confirmations in the
   `plan` subcommand, and the update computation in `pkg-update`.

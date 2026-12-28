@@ -9,7 +9,7 @@ agent and chat session, instead of herdr's generic "<agent-kind> finished" toast
 | --- | --- |
 | `herdr-plugin.toml` | manifest: id `dhms.agent-toasts`, `pane.agent_status_changed` → `bash notify.sh` |
 | `notify.sh` | event filter, dedup, focus check, notification delivery |
-| `session-title.sh` | resolves the exact chat title from Codex/OpenCode metadata or the Claude Code terminal title |
+| `session-title.sh` | resolves the exact chat title from Codex/OpenCode metadata or the Claude Code/Hermes terminal title |
 
 `notify.sh` reads `HERDR_PLUGIN_EVENT_JSON`, accepts only `done` (unseen
 completion → "finished") and `blocked` ("needs attention"), re-reads
@@ -24,13 +24,17 @@ only a successful `dhms-notification-send` writes the dedup marker.
 `session-title.sh` reads Codex titles from `session_index.jsonl` or the newest
 `state_*.sqlite` (read-only), and OpenCode titles from `opencode.db` or an
 `OC | ` terminal title, and Claude Code titles from its own terminal title
-(herdr strips the status glyph). It reads only the matched session's metadata.
+(herdr strips the status glyph). Hermes titles also come from its terminal
+title, because the session id herdr reports for it can belong to another chat; a
+name cut with `…` is completed from `state.db` when exactly one chat matches. It reads only the matched session's metadata.
 
 ## Live config
 
 `herdr/.config/herdr/plugins/agent-toasts/...` →
 `~/.config/herdr/plugins/agent-toasts/...` via stow. Registration goes through
 the runtime `../../plugins.json`; the manifest is the source, not the registry.
+`dhms setup herdr` registers it and installs the agent integrations that report
+chat identities; `dotfiles.sh` and a migration run it.
 
 ## Integration
 

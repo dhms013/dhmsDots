@@ -82,6 +82,31 @@ codex_title() {
     die "Codex session name unavailable"
 }
 
+# Hermes titles its terminal "<marker> <chat name> · <model> · <folder>", without
+# the name while the chat has none. The reported session id is not used: another
+# Hermes started from the same pane replaces it, so it can name the wrong chat.
+hermes_title() {
+  local rest name prefix db full
+  rest=$terminal_title
+  [[ $rest =~ ^(✓|⏳|⚠)\ (.+)$ ]] || die "Hermes has no chat title in the terminal title"
+  rest=${BASH_REMATCH[2]}
+  name=${rest% · *}
+  [[ $name == *" · "* ]] || die "The Hermes chat has no name yet"
+  name=${name% · *}
+
+  # Names over 28 characters are cut. Use the full one if only one chat fits.
+  if [[ $name == *… ]]; then
+    prefix=$(sql_quote "${name%…}")
+    db=${HERMES_HOME:-$HOME/.hermes}/state.db
+    if [[ -f $db ]] && full=$(sqlite3 -readonly -bail -cmd '.timeout 1000' "$db" \
+      "SELECT min(title) FROM sessions WHERE substr(title, 1, length($prefix)) = $prefix HAVING count(*) = 1" 2>/dev/null) &&
+      nonblank "$full"; then
+      name=$full
+    fi
+  fi
+  printf '%s\n' "$name"
+}
+
 info=$(cat)
 jq -e 'type == "object"' <<<"$info" >/dev/null 2>&1 || die "Agent information must be a JSON object"
 agent=$(jq -r '.agent // empty' <<<"$info")
@@ -122,7 +147,10 @@ claude)
   nonblank "$terminal_title" || die "Claude Code has no chat title in the terminal title"
   title=$terminal_title
   ;;
-*) die "Unsupported agent" ;;
+hermes)
+  title=$(hermes_title)
+  ;;
+*) die "Unsupported agent: ${agent:-unknown}" ;;
 esac
 
 nonblank "${title:-}" || die "No nonblank title exists for the exact chat session"

@@ -23,7 +23,7 @@
 #
 # --plan exits 0 with updates, 2 without, 1 when the check failed. --tsv prints
 # `update|held <pkg> <old> <new> <source>` lines, then `done` (or `incomplete`
-# when the AUR could not be reached); neither line means the check failed.
+# when the AUR or a repo could not be reached); neither line means the check failed.
 
 set -uo pipefail
 
@@ -54,6 +54,7 @@ aur_explicit=()           # AUR updates paru skips because a repo has the name
 ignore_repo=()            # must not be touched by the repo upgrade
 ignore_aur=()             # must not be touched by the AUR upgrade
 AUR_OK=true
+STALE_REPOS=()            # repos --plan could not refresh
 
 # vercmp prints -1, 0 or 1. Strictly-greater check for $1 > $2.
 is_newer() {
@@ -267,7 +268,7 @@ print_tsv() {
   for pkg in "${!held_new[@]}"; do
     printf 'held\t%s\t%s\t-\t%s\n' "$pkg" "${installed[$pkg]}" "${held_new[$pkg]}"
   done | sort
-  [[ $AUR_OK == true ]] && echo "done" || echo "incomplete"
+  [[ $AUR_OK == true && ${#STALE_REPOS[@]} == 0 ]] && echo "done" || echo "incomplete"
 }
 
 print_plan() {
@@ -284,6 +285,64 @@ print_plan() {
     gum log --level warn "$pkg: staying at ${installed[$pkg]}, ${held_new[$pkg]}"
   done
   [[ $AUR_OK == true ]] || gum log --level warn "The AUR is unreachable, so AUR updates may be missing"
+  ((${#STALE_REPOS[@]} == 0)) || gum log --level warn "Could not refresh ${STALE_REPOS[*]}, so newer updates may be missing"
+}
+
+# A Wi-Fi login page answers every download with itself, and pacman saves that as
+# a database or signature. It never recovers by itself: a bad signature fails
+# every later sync, and a bad database counts as up to date, hiding its updates.
+# Delete such files from the private copy; succeeds when there were any.
+drop_login_pages() {
+  local file found=1
+  for file in "$PLAN_DB"/sync/*; do
+    [[ -f $file ]] || continue
+    if grep -qaiE '<(!doctype|html)' < <(head -c 512 "$file"); then
+      rm -f "$file"
+      found=0
+    fi
+  done
+  return $found
+}
+
+# Refresh the private copy of the sync databases, without root. When only some
+# repos fail, their last copy is used and they are named in $STALE_REPOS.
+sync_plan_db() {
+  local out repo status
+  local -a repos
+
+  drop_login_pages
+  # checkupdates exits 2 when nothing is pending; anything else but 0 is a failure.
+  CHECKUPDATES_DB="$PLAN_DB" timeout 90 checkupdates &>/dev/null
+  status=$?
+  if drop_login_pages; then
+    echo "pkg-update: the network answered with a login page; log in to the Wi-Fi first" >&2
+    return 1
+  fi
+  ((status == 0 || status == 2)) && return 0
+
+  # checkupdates hides the reason, so sync once more and read it from pacman.
+  rm -f "$PLAN_DB/db.lck"
+  out=$(LC_ALL=C timeout 60 fakeroot -- pacman -Sy --disable-sandbox-filesystem \
+    --dbpath "$PLAN_DB" --logfile /dev/null 2>&1)
+  status=$?
+  rm -f "$PLAN_DB/db.lck"
+  drop_login_pages
+  ((status == 0)) && return 0
+
+  readarray -t repos < <(pacman-conf --repo-list)
+  for repo in "${repos[@]}"; do
+    if [[ ! -f $PLAN_DB/sync/$repo.db ]]; then
+      STALE_REPOS=()
+      break
+    fi
+    [[ $out == *"'$repo.db'"* ]] && STALE_REPOS+=("$repo")
+  done
+  # All of them failing means there is no network, not a broken mirror.
+  ((${#STALE_REPOS[@]} > 0 && ${#STALE_REPOS[@]} < ${#repos[@]})) && return 0
+
+  echo "pkg-update: could not check for updates" >&2
+  [[ $TSV == true ]] || grep -m 3 '^error' <<<"$out" >&2
+  return 1
 }
 
 if [[ $PLAN == true ]]; then
@@ -293,13 +352,10 @@ if [[ $PLAN == true ]]; then
   exec 9>"$PLAN_DB.lock"
   flock -w 120 9 || exit 1
 
-  # checkupdates refreshes a private copy of the sync databases without root.
-  # It exits 2 when nothing is pending; anything else but 0 is a failure.
   [[ $TSV == true ]] || echo "Checking for updates..."
-  CHECKUPDATES_DB="$PLAN_DB" timeout 90 checkupdates &>/dev/null
-  status=$?
-  if ((status != 0 && status != 2)) || ! build_plan "$PLAN_DB"; then
-    echo "pkg-update: could not check for updates" >&2
+  sync_plan_db || exit 1
+  if ! build_plan "$PLAN_DB"; then
+    echo "pkg-update: could not read the package databases" >&2
     exit 1
   fi
   if [[ $TSV == true ]]; then print_tsv; else print_plan; fi

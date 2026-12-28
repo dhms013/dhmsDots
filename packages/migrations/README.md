@@ -22,9 +22,9 @@ Seventeen shipped scripts, each named `<unix-timestamp>.sh`:
 | `1791742724.sh` | Adds foot, stows it, comments out old `xdg-terminals.list` entries and makes foot default |
 | `1791745829.sh` | Re-stows foot for its `X-TerminalArg*` desktop file and refreshes the desktop database |
 | `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
-| `1796540540.sh` | Copies `~/.config/herdr` to a timestamped `.bak`, then re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way |
 | `1797219363.sh` | Installs the `dhms lint` linters: shellcheck, lua (`luac`), qt6-declarative (Qt 6 `qmllint`), jq |
 | `1797909910.sh` | Installs pacman-contrib if missing, sets `PACCACHE_ARGS=-k2` and enables `paccache.timer` (weekly pacman cache cleanup) |
+| `1798429190.sh` | If `~/.config/herdr` is not fully linked, copies it to a timestamped `.bak` and re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way; then runs `bin/setup-herdr` to register and check the agent-toasts plugin and agent integrations |
 
 ## Live config
 
