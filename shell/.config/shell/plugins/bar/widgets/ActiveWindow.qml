@@ -11,6 +11,7 @@ BarWidget {
 
   readonly property var toplevel: ToplevelManager.activeToplevel
   readonly property string title: toplevel ? (toplevel.title || toplevel.appId || "") : ""
+  readonly property bool tooltipHovered: visible && hover.containsMouse
   readonly property int maxLabelWidth: Number(setting("maxWidth", 280))
 
   visible: title !== "" && !vertical
@@ -42,6 +43,7 @@ BarWidget {
   }
 
   MouseArea {
+    id: hover
     anchors.fill: parent
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton

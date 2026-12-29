@@ -1,7 +1,8 @@
 # tests
 
 Automated tests for this repo. They exist so that an agent (or you) finds out
-right after a change whether something broke on this device, without installing anything or touching the running system.
+right after a change whether something broke on this
+device, without installing anything or touching the running system.
 
 `bin/dhms-test` runs them. It is plain Bash; there is no test framework.
 
@@ -10,7 +11,7 @@ right after a change whether something broke on this device, without installing 
 No agent is needed for any of this:
 
 ```bash
-dhms test                      # lint and test the files git reports as changed
+dhms test                      # lint and test the changed code
 dhms test --all                # everything: every file linted, every suite run
 dhms test bin/screenshot       # one file and the suites that cover it
 dhms test update migrations    # suites by name
@@ -18,6 +19,10 @@ dhms test --list               # suites, and which files each one covers
 dhms test --all --no-live      # leave the running desktop out of it
 dhms test --all --verbose      # print passed tests too
 ```
+
+Documentation needs no tests: without arguments, Markdown files and files where
+only plain comments changed are left out. Name a file, or use `--all`, to test it
+anyway. The links in all READMEs are checked by the `repo` suite.
 
 Exit status: `0` nothing failed, `1` something failed, `2` wrong usage.
 
@@ -74,17 +79,19 @@ tests/
 | `hypr` | Config validity, keybinds, theme colours |
 | `installer` | A full `install.sh` run, and what happens when a step fails |
 | `live` | Errors in the running Hyprland and shell, read-only |
-| `migrations` | Retry after failure, final defaults, `migrate-add` |
+| `migrations` | Run once, retry after failure, never prompt, `migrate-add` |
 | `monitors` | Every connected monitor is on, placed correctly and shows the bar |
 | `packages` | `pkg-update` keeps every package on its own source |
-| `repo` | Called commands exist, doc links work, command metadata |
-| `shell` | Plugin manifests, `dhms plugin validate`, JS models |
+| `repo` | Called commands exist, doc links work, command metadata, suite headers |
+| `runner` | `dhms test` itself: code is tested, documentation is not |
+| `shell` | Plugin manifests, `dhms plugin validate`, JS models, menu ids, bar tooltips |
 | `themes` | Every theme renders; bad names and URLs are refused |
 | `update` | `dhms-update` with local changes, conflicts and failures |
+| `vm` | Removing the Windows VM deletes its disk, but never without permission |
 
 ## Rules for agents
 
-1. Run `dhms test` after your last edit, even if a hook already ran tests.
+1. Run `dhms test` after your last code edit, even if a hook already ran tests.
    Before reporting work that touches several areas, run `dhms test --all`.
 2. Always report the result: how many passed, failed and were skipped, and the
    log path. For each failure give the test name, what was expected and what
@@ -95,10 +102,13 @@ tests/
    describes was meant to change, and say so.
 5. When fixing a bug, first write a test that fails because of it.
 6. A new command or feature comes with a test.
-7. Say what was not tested: the skipped tests, and hardware this device lacks.
+7. Run no tests when you only changed documentation or plain comments, and say
+   that none were needed. Comments a tool reads (`dhms:`, `test:`, `shellcheck`,
+   `qmllint`) count as code.
+8. Say what was not tested: the skipped tests, and hardware this device lacks.
 
 Claude Code (`.claude/hooks/test-edited.sh`) and OpenCode
-(`.opencode/plugins/dhms-test.js`) run the matching tests after each edit. Other
+(`.opencode/plugins/dhms-test.js`) run the matching tests after each code edit. Other
 agents follow the rules above through [AGENTS.md](../AGENTS.md).
 
 ## Writing a test

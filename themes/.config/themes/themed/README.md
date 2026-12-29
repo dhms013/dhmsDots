@@ -30,8 +30,8 @@ Tokens use the palette keys resolved by [`theme-template`](../../../../bin/theme
 {{ background }}                       # hex, e.g. #1e1e2e
 {{ background_strip }}                 # without the leading #
 {{ background_rgb }}                   # r,g,b for decimal consumers
-{{ mix background foreground 8% }}     # derived shade
-{{ hypr_gradient accent background }}
+{{ mix background foreground 8% }}     # derived shade; also mix_strip, mix_rgb
+{{ hypr_gradient accent background }}  # second key is the fallback
 {{ shell_gradient accent background }}
 {{ gradient_start accent }}
 ```
@@ -43,7 +43,7 @@ Tokens use the palette keys resolved by [`theme-template`](../../../../bin/theme
 writes the outputs to `~/.config/themes/current/theme/`. A themeList file with
 the same output name wins: rendering is skipped when the destination already
 exists, except `dhms-palette.json`, which is always regenerated as the live
-data interface, and `zen.css`, which is dropped during palette-only previews.
+data interface, and `zen.css`, which previews always render from the template.
 
 ## Integration
 

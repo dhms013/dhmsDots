@@ -23,7 +23,7 @@ sed-edits `font_size`, signals `USR1`, and reads this file.
 ## Generated state
 
 The include is rendered by `theme-template` from `themeLists/<name>/kitty.conf`
-and [`themed/kitty.conf.tpl`](../../../themes/.config/themes/themed/kitty.conf.tpl).
+or [`themed/kitty.conf.tpl`](../../../themes/.config/themes/themed/kitty.conf.tpl).
 Edit sources, never generated output.
 
 ## Conventions

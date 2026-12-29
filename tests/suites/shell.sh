@@ -57,3 +57,29 @@ test_js_clipboard() { js clipboard; }
 test_js_wifi() { js wifi; }
 test_js_menu() { js menu; }
 test_js_osd() { js osd; }
+
+# The menu silently opens its first page for an id it does not know.
+test_opened_menus_exist() {
+  local missing="" id known
+  cd "$REPO" || exit 1
+  known=$(sed 's/^[[:space:]]*\/\/.*//' shell/.config/shell/plugins/menu/menu.jsonc | grep -oP '^\s*"\K[a-z.-]+(?=": \{)|^\s+"\K[a-z-]+(?=",?$)')
+  while IFS= read -r id; do
+    [[ $id == root ]] || grep -qxF -- "$id" <<<"$known" || missing+="  $id"$'\n'
+  done < <(git grep -h '"menu' -- bin hypr shell ':!*.md' | grep -vE '^\s*(//|#|--)' |
+    grep -oP '\{\\?"menu\\?":\s*\\?"\K[a-z.-]+' | sort -u)
+  assert_eq "$missing" "" "menus that are opened but not in menu.jsonc"
+}
+
+# Bar.showTooltip() only shows for a target that says it is hovered.
+test_tooltip_targets_report_hover() {
+  local file missing=""
+  while IFS= read -r file; do
+    grep -q 'tooltipHovered' "$file" || missing+="  ${file#"$REPO/"}"$'\n'
+  done < <(grep -rl 'showTooltip(root,' "$REPO/shell/.config/shell/plugins" --include='*.qml')
+  assert_eq "$missing" "" "their tooltip never shows"
+}
+
+test_power_profile_choices_are_saved() {
+  assert_eq "$(grep -rln 'powerprofilesctl set' "$REPO/shell" "$REPO/bin" "$REPO/hypr")" "$REPO/bin/dhms-powerprofiles-set" \
+    "only dhms-powerprofiles-set remembers the choice"
+}

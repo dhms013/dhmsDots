@@ -7,21 +7,22 @@ Date/time bar widget (`dhms.clock`, category Time) plus a calendar panel. Both p
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.clock`, kinds `["bar-widget"]`, entry `barWidget: BarWidget.qml`, category Time |
-| `BarWidget.qml` | time label with format ring, seconds tick only when needed, IPC `cycleFormat()` |
-| `Panel.qml` | month calendar with ISO-week column, today marker, keyboard cursor |
-| `Model.js` | pure date math, label format ring/next-format, `ww` ISO-week substitution, Monday-based helpers |
+| `BarWidget.qml` | time label with format ring, seconds tick only when needed, IPC target `dhms.clock` (`refresh`, `cycleFormat`, `toggleWeekStart`, and open/close/toggle) |
+| `Panel.qml` | month calendar with ISO-week column, today marker, month/year stepping by key or wheel, year progress bar, optional life bar |
+| `Model.js` | pure date math, label format ring/next-format, `ww` ISO-week substitution, week start, year and life progress |
+| `WallClock.qml` | timer that fires on each minute or second boundary; used by the label and the calendar |
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/panels/clock/`. Add it to `bar.layout.<section>` in `~/.config/shell/shell.json`; inline keys such as `format`, `verticalFormat`, and `formatAlt` are the settings. Right-click cycles the label and writes the next value back with `shell.updateEntryInline("dhms.clock", ...)`.
+Stowed to `~/.config/shell/plugins/panels/clock/`. Add it to `bar.layout.<section>` in `~/.config/shell/shell.json`; inline keys `format`, `formatAlt`, `verticalFormat`, `verticalFormatAlt`, `weekStartDay`, `birthYear`, and `lifeExpectancy` are the settings. Right-click cycles the label and writes the next value back with `shell.updateEntryInline("dhms.clock", ...)`.
 
 ## Integration
 
-Left-click opens the calendar popup; middle-click runs `dhms-floating-terminal setup-timezone`. The panel reads the bar's `settings` object so month navigation and hover state never diverge from the stored format. `qs.Commons.Util` and `qs.Ui` supply date helpers and panel styling.
+Left-click opens the calendar popup; middle-click runs `dhms-floating-terminal setup-timezone`. The widget passes its `settings` object to the panel, so both read and write the same entry. `Model.js` supplies the date helpers, `qs.Ui` the panel styling.
 
 ## Generated state
 
-No file owned here; the only persisted value is the inline format in user `~/.config/shell/shell.json`.
+No file owned here; the only persisted values are the inline settings in user `~/.config/shell/shell.json`.
 
 ## Conventions
 

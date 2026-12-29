@@ -14,7 +14,7 @@ filename route, prints help for incomplete commands, then `exec`s the target.
 bin/
   dhms                 dispatcher, help, discovery, JSON/Markdown output
   dhms-<group>-<name>  grouped commands; plain names are older filename routes
-  dhms.txt             ASCII logo used by install helpers
+  dhms.txt             ASCII logo printed by `show-logo`
 ```
 
 ```bash
@@ -27,7 +27,7 @@ dhms commands [--all|--json|--markdown|--check]
 ```
 
 `--json` fields: `route`, `binary`, `group`, `name`, `summary`, `args`, `examples`,
-`aliases`, `requires_sudo`, `hidden`, all routes. `--check` reports 136 commands.
+`aliases`, `requires_sudo`, `hidden`, `filename_route`, `routes`. `--check` reports 136 commands.
 
 ### Groups
 
@@ -36,10 +36,10 @@ Groups come from script metadata, including hidden scripts. A script without a
 
 | Groups | Representative commands |
 | --- | --- |
-| `audio`, `background`, `battery`, `bluetooth`, `brightness`, `browser` | `audio output volume`, `background set`, `battery status`, `bluetooth power`, `brightness display`, `browser zen-theme` |
+| `agent`, `audio`, `background`, `battery`, `bluetooth`, `brightness`, `browser` | `agent`, `audio output volume`, `background set`, `battery status`, `bluetooth power`, `brightness display`, `browser zen-theme` |
 | `clipboard`, `close`, `cmd`, `disk`, `display`, `fan` | hidden `clipboard paste text`, `close all`, hidden `cmd present`, `disk speedtest`, `display text size`, `fan` (sudo) |
 | `floating`, `git`, `hermes`, `hw`, `hyprland`, `kb` | `floating terminal`, hidden `git url check`, hidden `hermes theme set`, hidden `hw display`, `hyprland monitor scaling`, `kb swap` |
-| `lock`, `make`, `menu`, `migrate`, `monitor`, `network` | `lock`, hidden `make colors`, `menu keybinds`, `menu plugin`, `migrate run` (sudo), hidden `monitor state`, `network status` |
+| `lint`, `lock`, `make`, `menu`, `migrate`, `monitor`, `network` | `lint`, `lock`, hidden `make colors`, `menu keybinds`, `menu plugin`, `migrate run` (sudo), hidden `monitor state`, `network status` |
 | `notification`, `osd`, `pkg`, `pkgadd`, `pkgdrop`, `plugin` | `notification send`, `osd`, `pkg install`, `pkg aur install`, `pkg update`, `pkgadd`, `pkgdrop`, `plugin add` |
 | `powerprofiles`, `reminder`, `restart`, `screenrecord`, `screenshot`, `setup` | `powerprofiles set`, hidden `reminder`, `restart quickshell`, `screenrecord`, `screenshot`, `setup dns` |
 | `shell`, `show`, `sudo`, `suspend`, `system`, `terminal` | `shell` IPC, hidden `show logo`, hidden `sudo keep`, `suspend`, `system update`, `terminal open` |
@@ -82,7 +82,7 @@ terminals, notifications, OSD.
 keep VM compose files in root-owned `/var/lib/dhms/vm`.
 
 `uwsm-app --` launches apps in `dhms-terminal`, `dhms-terminal-open`,
-`dhms-floating-terminal`, `restart-quickshell`, `restart-services`,
+`dhms-floating-terminal`, `dhms-clipboard-open`, `restart-quickshell`, `restart-services`,
 `dhms-toggle-nightlight`, `toggle-idle`, and the VM desktop entry.
 
 ## Integration
@@ -96,8 +96,9 @@ Bash only; keep `set -euo pipefail` where established and match each file's styl
 Verify with `dhms test` (see [tests](../tests/README.md)); SC2155 stays disabled in `.shellcheckrc`.
 Comment only when intent is not obvious — the `dhms:*` header is required metadata.
 Backups use `.bak.$(date +%Y%m%d-%H%M%S)`, never `.bak`. Failure paths must be
-non-destructive: update stashes survive conflicts, plugin removals keep backups,
-updates show diffs before fast-forwarding. Prefer official repos; AUR pickers
+non-destructive: `dhms-update` puts local changes back before its steps run (so they
+use this checkout's scripts) and keeps them in the stash on a conflict, plugin removals keep backups,
+plugin updates show diffs before fast-forwarding. Prefer official repos; AUR pickers
 show `paru -Si` and the PKGBUILD via `paru -Gp` before installing.
 
 ## Generated state
@@ -106,9 +107,10 @@ Nothing generated belongs in `bin/`; scripts there are source.
 
 | Path | Purpose |
 | --- | --- |
-| `~/.local/state/dhms/` | fan/bar toggles, `settings/weather.json`, `clipboard-history.json` |
+| `~/.local/state/dhms/` | fan/bar toggles, power profile, package sources, agent usage, `settings/weather.json`, `clipboard-history.json` |
 | `~/.local/state/dhms/migrations/` | per-machine done/skipped markers |
-| `~/.cache/dhms/` | theme, image, and keybinding caches |
+| `/tmp/dhms/` | `dhms-update` and `dhms test` logs, last 10 of each |
+| `~/.cache/dhms/` | theme, image, keybinding, and update-plan caches |
 | `~/.cache/paru/packages` | AUR package list |
 | `~/.config/dhms/plugins/` | git-managed plugin checkouts |
 | `/var/lib/dhms/vm/` | root-owned VM compose state |

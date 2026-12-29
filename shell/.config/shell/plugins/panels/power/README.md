@@ -7,20 +7,20 @@ Battery, power-profile, and system-stats bar widget (`dhms.power`, category Syst
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.power`, kinds `["bar-widget"]`, entry `barWidget: Panel.qml`, category System |
-| `Panel.qml` | UPower battery/mode display, profile chooser, stats, wheel/keyboard cursor, IPC target `dhms.power`, inline `showPercentage` toggle |
-| `Model.js` | pure profile selection, battery icons/mode labels, charge-threshold state, and playful status phrases |
+| `Panel.qml` | UPower battery/mode display, profile chooser, battery stats, rotating status phrases, keyboard cursor, IPC target `dhms.power` (`togglePercentage` and open/close/toggle), inline `showPercentage` toggle |
+| `Model.js` | pure profile selection, battery icons/mode labels, and charge-threshold state |
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/panels/power/`. Standard first-party rules apply; add it to `bar.layout.<section>` in `~/.config/shell/shell.json` to show the chip. The `showPercentage` setting is written back inline with `shell.updateEntryInline("dhms.power", ...)`.
+Stowed to `~/.config/shell/plugins/panels/power/`. Standard first-party rules apply; add it to `bar.layout.<section>` in `~/.config/shell/shell.json` to show the chip, which stays hidden without a battery. Right-click toggles the percentage; the `showPercentage` setting is written back inline with `shell.updateEntryInline("dhms.power", ...)`.
 
 ## Integration
 
-Reads devices through `Quickshell.Services.UPower`; profiles come from `dhms-powerprofiles-list --active-state` and are applied with `dhms-powerprofiles-set <ac|battery> <profile>`. `manageIpc: false` lets the panel own its `IpcHandler`. The bar forwards toggle showing to `dhms-shell shell toggle dhms.power`.
+Reads devices through `Quickshell.Services.UPower`, details from `dhms-battery-status --shell`, and the icon color from the `dhms.battery` service; profiles come from `dhms-powerprofiles-list --active-state` and are applied with `dhms-powerprofiles-set <ac|battery> <profile>`. `manageIpc: false` lets the panel own its `IpcHandler`. `dhms-shell shell toggle dhms.power` opens or closes the panel.
 
 ## Generated state
 
-No files owned here. Battery and profile values are system state read on demand; the only persisted value is the inline bar setting.
+No files owned here. Battery and profile values are system state, refreshed every 5s while the panel is open. The panel persists only the inline bar setting; `dhms-powerprofiles-set` saves the chosen profile per power source in `~/.local/state/dhms/powerprofiles/`.
 
 ## Conventions
 

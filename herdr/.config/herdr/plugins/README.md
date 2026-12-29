@@ -37,8 +37,8 @@ only in `~/.config/herdr/plugins/`, never in this tree.
 
 ## Generated state
 
-`config/<plugin-id>/` is reserved for settings herdr writes at runtime. It is
-currently empty; the agent-toasts hook keeps its locks and dedup markers under
+`config/<plugin-id>/` is reserved for plugin settings at runtime. agent-toasts
+writes nothing there; its hook keeps locks and dedup markers under
 `$XDG_STATE_HOME/herdr/plugins/dhms.agent-toasts` instead.
 
 ## Conventions

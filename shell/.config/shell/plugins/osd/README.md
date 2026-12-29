@@ -7,7 +7,7 @@ On-screen display plugin (`dhms.osd`, kind `panel`) for volume, brightness, and 
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.osd`, kinds `["panel"]`, `keepLoaded: true`, entry `Osd.qml` |
-| `Osd.qml` | centered card with icon, message, value/max, progress bar, and timed auto-close; `osd` IPC target (`show`, `close`, `state`, `ping`) |
+| `Osd.qml` | card centered near the bottom edge with icon, message, value/max, progress bar, and timed auto-close; `osd` IPC target (`show`, `close`, `state`, `ping`) |
 | `OsdModel.js` | pure clamping and icon/state normalization for incoming payloads |
 
 ## Live config
@@ -16,7 +16,7 @@ Stowed to `~/.config/shell/plugins/osd/`. First-party panels load on summon unle
 
 ## Integration
 
-`dhms-shell osd show '<json>'` routes through the IPC target; payload fields are `icon`, `message`, `value`, `max`, `progressText`, and `duration`. Volume/brightness keybindings in `hypr/.config/hypr/keybindings.lua` call `dhms-audio-*` and `dhms-brightness-*`, which in turn emit these payloads; the app library and menu also show status toasts this way. Styling comes from `Colors.osd.*` and `qs.Ui.PopupCard`.
+`dhms-shell osd show '<json>'` routes through the IPC target; payload fields are `icon`, `message`, `value`, `max`, `progressText`, and `duration` (ms, default 1200; 0 keeps it open). A `message` replaces the progress bar. Volume/brightness keybindings in `hypr/.config/hypr/keybindings.lua` call `dhms-audio-*` and `dhms-brightness-*`, which in turn emit these payloads through `dhms-osd`; the app library shows its launch status the same way. The audio and monitor panels and the media service use `shell.summon("dhms.osd", ...)`. Styling comes from `Colors.popups.*` and `qs.Ui.BorderSurface`.
 
 ## Generated state
 

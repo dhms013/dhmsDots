@@ -7,13 +7,13 @@ Weather bar widget (`dhms.weather`, category Info) with a detail popup and edita
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.weather`, kinds `["bar-widget"]`, entry `barWidget: BarWidget.qml`, category Info, `settingsForm: weatherSettings` |
-| `BarWidget.qml` | compact temperature/condition pill; left-click opens the panel, IPC `open`/`close`/`opened` is forwarded to it |
-| `Panel.qml` | current conditions, forecast, and location editor; fetches `wttr.in/<query>?format=j1` and Open-Meteo geocoding suggestions |
-| `Model.js` | pure wttr query building, location commit, geocoding parsing, and report helpers |
+| `BarWidget.qml` | condition icon; left-click toggles the panel, right-click sends a notification with place and temperature, middle-click refreshes; forwards `open`/`close`/`opened` to the panel |
+| `Panel.qml` | current conditions, forecast, and location editor; fetches `wttr.in/<query>?format=j1`, the Open-Meteo forecast, and Open-Meteo geocoding suggestions; IPC target `dhms.weather` (`edit` and open/close/toggle) |
+| `Model.js` | pure wttr query building, location commit, geocoding parsing, forecast, unit, and icon helpers |
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/panels/weather/`. Standard first-party rules apply; add it to `bar.layout.<section>` in `~/.config/shell/shell.json`, with inline `weatherSettings` keys shown in the plugin settings UI. Missing location means IP auto-detection.
+Stowed to `~/.config/shell/plugins/panels/weather/`. Standard first-party rules apply; add it to `bar.layout.<section>` in `~/.config/shell/shell.json`, with optional inline keys `unit` and `refreshMinutes` (default 15). Missing location means IP auto-detection.
 
 ## Integration
 

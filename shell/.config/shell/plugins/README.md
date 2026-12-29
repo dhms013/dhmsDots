@@ -5,7 +5,7 @@ They use the same `manifest.json` contract as third-party plugins; the
 only difference is that the shell flags them with `__isFirstParty: true`.
 First-party non-bar plugins are enabled unless listed in `disabledPlugins[]`;
 `dhms.bar` is the default bar option and becomes inactive only while another
-`kind: "bar"` plugin is selected. Services and keep-loaded panels are mounted
+`kinds: ["bar"]` plugin is selected. Services and keep-loaded plugins are mounted
 at startup; other panels, overlays, and menus are loaded on demand.
 
 User-installed plugins live alongside these conceptually but on disk under
@@ -13,6 +13,7 @@ User-installed plugins live alongside these conceptually but on disk under
 
 | Plugin           | id                        | kinds                     | entry point                                            |
 |------------------|---------------------------|---------------------------|--------------------------------------------------------|
+| Agents           | `dhms.agents`             | `bar-widget`              | `agents/Panel.qml`                                     |
 | Audio            | `dhms.audio`              | `bar-widget`              | `panels/audio/Panel.qml`                               |
 | Background       | `dhms.background`         | `service`                 | `background/Background.qml`                            |
 | Bar              | `dhms.bar`                | `bar`                     | `bar/Bar.qml`                                          |
@@ -51,27 +52,30 @@ and customization schema.
 
 ## Image picker
 
-Fullscreen image-grid selector overlay. Used by `dhms-menu-images`
-(wallpaper picker) and `dhms-theme-switcher` (theme picker) and any
-other caller that wants to present a directory of images with previews.
+Fullscreen image selector overlay. Toggled directly as the wallpaper picker,
+used by `dhms-theme-switcher` (theme picker) through `dhms-menu-images`, and
+open to any other caller that wants to present a directory of images with
+previews.
 
 Two ways to drive it:
 
 - Shell-level summon: `dhms-shell shell summon dhms.image-picker '<jsonPayload>'`.
   The payload can carry `imageDirs`, `imageRows`, `selectedImage`,
-  `selectionFile`, `doneFile`, `showLabels`, `filterable`. Best for
+  `selectionFile`, `doneFile`, `showLabels`, `filterable`, `previewMode`
+  (`background`, `theme`, or `none`). Best for
   in-shell callers that already speak JSON.
-- Direct IPC target: `dhms-shell image-selector open <imageDirs> <imageRowsB64> <selectedImage> <selectionFile> <doneFile> <showLabels> <filterable>`.
+- Direct IPC target: `dhms-shell image-selector open <imageDirs> <imageRowsB64> <selectedImage> <selectionFile> <doneFile> <showLabels> <filterable> <previewMode>`.
   Positional args; `imageRowsB64` is base64-encoded so embedded newlines /
   tabs survive the bash argv handoff. This is what `dhms-menu-images`
   uses. Colors come from the central shell theme singleton; there is no
   per-call override surface.
 
-The selection round-trip remains file-based: callers create a
-`selection_file` and `done_file` (both `mktemp`), pass the paths, and
-poll `done_file` for existence. The plugin writes the chosen path into
-`selection_file` and touches `done_file` when it's done. `cancel` IPC
-clears it without writing a selection.
+The selection round-trip remains file-based: callers create a `selection_file`
+and pick a `done_file` path that does not exist yet, pass both, and poll
+`done_file` for existence. The plugin writes the chosen path into
+`selection_file` and touches `done_file` when it's done. The `cancel
+<doneFile>` IPC touches `done_file` without writing a selection. Without a
+`selectionFile`, the plugin sets the chosen image as the wallpaper itself.
 
 The plugin has `keepLoaded: true` so the layer-shell window survives
 between summons within a single shell session.

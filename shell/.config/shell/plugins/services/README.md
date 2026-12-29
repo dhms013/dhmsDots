@@ -15,7 +15,7 @@ Stowed to `~/.config/shell/plugins/services/`. These are first-party services: t
 
 ## Integration
 
-`shell.qml` instantiates service entry points and exposes them to other plugins through `firstPartyServiceFor(id)` — the DND indicator uses that for `dhms.notifications` and the media bar widget for `dhms.media`. Service IPC targets are `media`; battery has no IPC target. Both use existing `bin/` helpers for notifications, power profiles, and OSD.
+`shell.qml` instantiates service entry points and exposes them to other plugins through `firstPartyServiceFor(id)` — the DND indicator uses that for `dhms.notifications` and the media bar widget for `dhms.media`. Service IPC targets are `media`; battery has no IPC target. Battery uses `bin/` helpers for notifications and power profiles; media shows its OSD with `shell.summon("dhms.osd", ...)`.
 
 ## Generated state
 

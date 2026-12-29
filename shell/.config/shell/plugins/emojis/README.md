@@ -13,11 +13,11 @@ Searchable emoji overlay (`dhms.emojis`, kind `overlay`) that copies a selected 
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/emojis/`. First-party overlays need no `shell.json` entry; `keepLoaded` leaves the window mounted between summons. `SUPER+E` toggles it from `hypr/.config/hypr/keybindings.lua` via `dhms-shell shell toggle dhms.emojis`.
+Stowed to `~/.config/shell/plugins/emojis/`. First-party overlays need no `shell.json` entry; `keepLoaded` loads it at startup and keeps it mounted between summons. `SUPER+E` toggles it from `hypr/.config/hypr/keybindings.lua` via `dhms-shell shell toggle dhms.emojis`.
 
 ## Integration
 
-Uses `Colors.menu.*` tokens and `qs.Ui` components (including the key catcher), so theming follows the menu surface. Selection is copied with `wl-copy`; the overlay reports its own id to `shell.hide` so the host's open-panel state stays in sync.
+Uses `Colors.menu.*` tokens and `qs.Ui.BorderSurface`, so theming follows the menu surface. Selection is copied with `wl-copy` and confirmed with a notification; the overlay reports its own id to `shell.hide` so the host's open-panel state stays in sync.
 
 ## Generated state
 

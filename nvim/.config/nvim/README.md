@@ -54,8 +54,8 @@ working tree and are excluded from git.
 | `~/.cache/dhms/nvim-live/neovim.lua` | `theme.sh`, `theme-template`, image picker | committed theme spec copied to a stable path for hot reload |
 | `~/.cache/dhms/nvim-live/preview.json` | `dhms-theme-live` | transient palette overlay; removed on restore/commit |
 
-A fresh checkout before the installer has run has no `theme.lua` target, so
-Neovim reports a missing spec until `theme.sh` creates it.
+A fresh checkout has no `theme.lua`, so no theme spec is loaded until
+`theme.sh` creates it.
 
 ## Conventions
 

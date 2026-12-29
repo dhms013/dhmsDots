@@ -47,6 +47,20 @@ not remove the cost of spawned commands.
 - **A window that opens another and closes:** launch the second with
   `hyprctl dispatch 'hl.dsp.exec_cmd("...")'`. A child of the closing terminal
   shares its systemd scope and dies with it, even under `setsid -f`.
+- **Hyprland dispatch:** use the Lua form, such as
+  `hl.dsp.focus({ window = "address:<addr>" })`. The classic form is rejected, and
+  code that discards the output then fails silently. When fixing one, search `bin/`
+  and `shell/` for others.
+- **Actions that fail without an error:** the menu opens its first page for an id
+  missing from `menu.jsonc`, and `bar.showTooltip(target, ...)` shows nothing unless
+  the target has a `tooltipHovered` property that is true while hovered. The `shell`
+  test suite checks both.
+- **Settings with a saved choice:** call the helper that remembers it
+  (`dhms-powerprofiles-set autodetect <profile>`), not the tool it wraps, or the
+  next automatic change undoes the choice.
+- **Commands behind the UI:** add a mode to the command that owns the feature, as a
+  plain-word subcommand like `dhms-update log`. Test the exact command line the icon
+  or menu runs, because an added argument can break quoting in a wrapper.
 - **Process checks:** run `pgrep --quiet` directly and read the exit code in
   `onExited`; a `bash -c` wrapper adds cost.
 - **Hidden layouts:** `visible: false` does not stop timers or processes.

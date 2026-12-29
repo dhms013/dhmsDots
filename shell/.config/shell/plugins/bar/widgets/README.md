@@ -6,14 +6,14 @@ Simple first-party bar widgets. Each QML file has a sibling `*.manifest.json` wi
 
 | id | Files | What it does |
 |---|---|---|
-| `dhms.active-window` | `ActiveWindow.qml` + manifest | focused window title; auto-hides when empty |
+| `dhms.active-window` | `ActiveWindow.qml` + manifest | focused window title; hidden when empty and on vertical bars |
 | `dhms.indicators` | `Indicators.qml` + manifest, `../indicators/` | loads state indicators by id; `allowMultiple: true`, settings `items`/`alwaysShow` |
 | `dhms.keyboard-layout` | `KeyboardLayout.qml`, `KeyboardLayoutModel.js` + manifest | xkb layout from `hyprctl -j devices`; click cycles with `hyprctl switchxkblayout` |
 | `dhms.microphone` | `Microphone.qml` + manifest | Pipewire source state and mute toggle; middle-click toggles `dhms.audio` |
-| `dhms.network-speed` | `NetworkSpeed.qml` + manifest | live up/down throughput; hover shows session totals |
+| `dhms.network-speed` | `NetworkSpeed.qml` + manifest | live up/down throughput from `dhms-network-status --verbose`, every 1s; hover shows session totals; hidden on vertical bars |
 | `dhms.spacer` | `Spacer.qml` + manifest | configurable blank space (`size`); `allowMultiple: true` |
-| `dhms.system-monitor` | `SystemMonitor.qml` + manifest | CPU and physical RAM usage; left-click btop |
-| `dhms.system-update` | `SystemUpdate.qml` + manifest | `pkg-update --plan` indicator; checks at login, after unlock and every 6h, retrying until it succeeds; IPC `dhms.system-update` `refresh`/`clear` |
+| `dhms.system-monitor` | `SystemMonitor.qml` + manifest | CPU and physical RAM usage from `/proc`, every 1s; hover shows per-core load and swap; left-click btop; hidden on vertical bars |
+| `dhms.system-update` | `SystemUpdate.qml` + manifest | `pkg-update --plan` indicator; checks at login, after unlock and every 6h, retrying every 30s until it succeeds; IPC `dhms.system-update` `refresh`/`clear` |
 | `dhms.tray` | `Tray.qml`, `TrayModel.js` + manifest | StatusNotifier items with hover drawer and manage menu |
 | `dhms.workspaces` | `Workspaces.qml` + manifest | Hyprland workspace switcher |
 
@@ -23,11 +23,11 @@ Stowed to `~/.config/shell/plugins/bar/widgets/`. Manifest ids are namespaced an
 
 ## Integration
 
-`shell.qml` mirrors every enabled `bar-widget` manifest into `services/BarWidgetRegistry.qml`, which the bar consumes. Widgets extend `qs.Ui.BarWidget` and receive `bar`, `moduleName`, `settings`; `broadcast()` relays IPC to one widget per monitor. Hyprland binds use `hyprctl` dispatchers and `dhms-shell shell toggle ...` for the popup peers.
+`shell.qml` mirrors every enabled `bar-widget` manifest into `services/BarWidgetRegistry.qml`, which the bar consumes. Widgets extend `qs.Ui.BarWidget` and receive `bar`, `moduleName`, `settings`; `broadcast()` runs a method on every monitor's copy of the widget. Hyprland binds open the popup peers with `dhms-shell shell toggle <id>`.
 
 ## Generated state
 
-No persisted files here. Pollers (system monitor, network speed, update check, tray) keep samples in memory; layout changes persist in the user `shell.json`.
+No persisted files here. Pollers (system monitor, network speed, update check, keyboard layout) keep samples in memory; layout changes persist in the user `shell.json`.
 
 ## Conventions
 

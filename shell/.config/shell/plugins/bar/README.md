@@ -5,9 +5,11 @@ shipped as a first-party plugin of [`dhms-shell`](../../README.md), the
 long-running shell host. The bar is mounted at startup and lives inside
 the shell for its whole session.
 
-- `manifest.json` declares the plugin (`id: dhms.bar`, `kind: bar`) and points at `Bar.qml` as the entry point.
+- `manifest.json` declares the plugin (`id: dhms.bar`, `kinds: ["bar"]`) and points at `Bar.qml` as the entry point.
 - `Bar.qml` is dhms-owned bar engine code, loaded by the dhms-shell host. Users should not edit it directly.
+- `BarModel.js` holds pure layout, drag, and panel-routing helpers for `Bar.qml`.
 - `widgets/` holds simple first-party bar widgets with sibling manifests.
+- `indicators/` holds the state indicators loaded by `dhms.indicators`.
 - Feature plugins such as `../panels/audio/`, `../panels/network/`, `../panels/power/`, and `../panels/bluetooth/` provide richer popup bar plugins.
 - The bar receives its config from the host shell as a `barConfig` property; the host loads it from `~/.config/shell/shell.json` (or `$DHMSDOTS_PATH/shell/.config/shell/config/shell.json` when the user has no file).
 - Moving the bar via the drag gesture persists the new position into the user `shell.json`.
@@ -65,20 +67,21 @@ Example `shell.json` (bar subtree only shown):
 | `dhms.indicators` | Manual state indicators | left = indicator action |
 | `dhms.system-update` | Available update indicator | left = list updates (`dhms-update plan`), then update or quit |
 | `dhms.tray` | System tray | hover = reveal drawer · right on chevron = manage |
-| `dhms.weather` | Weather icon + popup with forecast | left = popup · right = full notification |
+| `dhms.weather` | Weather icon + popup with forecast | left = popup · right = notification with place and temperature · middle = refresh |
 | `dhms.microphone` | Mic icon + scroll volume | left = mute toggle · middle = audio panel · scroll = source volume |
-| `dhms.audio` | Volume icon + popup with master slider, output-device picker, per-app mixer | left = popup · right = mute · middle = popup · scroll = volume |
+| `dhms.audio` | Volume icon + popup with master slider, output-device picker, per-app mixer | left = popup · right = mute output and input · middle = popup · scroll = volume |
 | `dhms.network` | Wi-Fi/Ethernet icon + popup with Wi-Fi scan, signal, connect, DNS provider selection | left = popup |
 | `dhms.bluetooth` | Bluetooth icon + popup with device list, connect/disconnect, battery | left = popup · right = toggle radio |
-| `dhms.power` | Battery/AC icon + popup with battery stats, power profiles, and system info | left = popup · right = toggle percentage |
-| `dhms.monitor` | Brightness and laptop display controls | left = popup |
+| `dhms.power` | Battery/AC icon + popup with battery stats, power profiles, and system info; hidden without a battery | left = popup · right = toggle percentage |
+| `dhms.monitor` | Brightness and laptop display controls | left = popup · scroll = brightness |
+| `dhms.agents` | Limits, token usage, and spend for installed AI agents | left = popup · middle = refresh |
 | `dhms.spacer` | Fixed-width spacer for layout breathing room | none |
 
 The `dhms.indicators` widget loads individual bar indicators from `indicators/`. Omit `items` (or set it to an empty array) to show all indicators in the default order, or set `items` to a subset such as `["Dnd", "ScreenRecording", "StayAwake"]`. Set `alwaysShow` to `true` to keep inactive indicators visible instead of revealing them only on hover. Multiple `dhms.indicators` instances are allowed, so different sections can show different subsets.
 
 ## Orientation
 
-All widgets work in `top`, `bottom`, `left`, and `right` positions. Popups anchor on the side opposite the bar edge, sliding into the workspace. Vertical bars use 28px width; widgets that show text fall back to compact icon-only forms (e.g. `media` hides its scrolling label).
+The bar works in `top`, `bottom`, `left`, and `right` positions. Popups anchor on the side opposite the bar edge, sliding into the workspace. Vertical bars are 28px wide by default. On them `dhms.active-window`, `dhms.network-speed`, and `dhms.system-monitor` are hidden, `dhms.media` hides its scrolling label, and `dhms.clock` stacks its lines.
 
 ## Custom user modules
 
@@ -155,15 +158,16 @@ Item {
 
 ## Bar properties available to widgets
 
-Widgets receive `bar` (the shell root), `moduleName` (string), and `settings` (object) injected at load time. The bar exposes:
+Widgets receive `bar` (the bar instance; the shell root is `bar.shell`), `moduleName` (string), and `settings` (object) injected at load time. The bar exposes:
 
 - `bar.foreground`, `bar.background`, `bar.urgent` — theme colors (live-updated)
+- `bar.barForeground` — text color for widgets on the bar: `bar.foreground`, or a contrast pick while the bar is transparent
 - `bar.fontFamily` — current monospace family
 - `bar.position` — `"top" | "bottom" | "left" | "right"`
 - `bar.vertical` — boolean shortcut
-- `bar.barSize` — 26 horizontal / 28 vertical
+- `bar.barSize` — 26 horizontal / 28 vertical by default; themes and the font size can change it
 - `bar.run(command)` — fire-and-forget bash exec (quote arguments with `Util.shellQuote` from `qs.Commons`)
-- `bar.showTooltip(target, text)` / `bar.hideTooltip(target)` — shared tooltip popup
+- `bar.showTooltip(target, text)` / `bar.hideTooltip(target)` — shared tooltip popup; `target` needs a `tooltipHovered` property that is true while hovered
 - `bar.requestPopout(owner)` / `bar.releasePopout(owner)` — one-popup-at-a-time coordinator
 
 First-party bar widgets are manifest-backed just like third-party widgets.

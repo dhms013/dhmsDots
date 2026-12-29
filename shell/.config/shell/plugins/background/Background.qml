@@ -117,8 +117,8 @@ Item {
 
   Process {
     id: themeSwitchProc
-    // Open the menu on the themes provider row instead of a picker script.
-    command: ["dhms-shell", "-q", "shell", "summon", "dhms.menu", '{"menu":"setup.themes"}']
+    // Same picker as SUPER+CTRL+SHIFT+SPACE.
+    command: ["bash", "-c", "theme=$(dhms-theme-switcher); [[ -z $theme ]] || theme-set \"$theme\""]
     onExited: root.refreshBackground()
   }
 

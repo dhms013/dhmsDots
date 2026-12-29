@@ -12,7 +12,7 @@ Install source for the login screen. `sddm.sh` copies it to the system theme dir
 
 ## Integration
 
-Runs after `theme.sh` in the `../../install.sh` module order and is also reachable via `bin/dhms`. The theme is self-contained QML using stock QtQuick modules and SDDM's `sddm.login` API; no shell or `bin/` dependency at login time.
+Runs after `theme.sh` in the `../../install.sh` module order and can be run on its own with `bash packages/scripts/sddm.sh`. The theme is self-contained QML using stock QtQuick modules and SDDM's `sddm.login` API; no shell or `bin/` dependency at login time.
 
 ## Generated state
 

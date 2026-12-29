@@ -3,12 +3,12 @@
 # dhms:summary=Run the repo tests that match your changes (or all of them) and log the results in /tmp/dhms
 # dhms:group=test
 # dhms:name=
-# dhms:args=[--all] [--list] [--no-live] [--verbose] [files or suites...]
+# dhms:args=[--all] [--code-only] [--list] [--no-live] [--verbose] [files or suites...]
 # dhms:examples=dhms test | dhms test --all | dhms test update migrations | dhms test bin/screenshot
 
 # With no arguments: lint the files git reports as changed, and run the suites
 # in tests/suites whose `test:covers` patterns match them. Read tests/README.md
-# before adding a test. Exits 0 when nothing failed, 1 on a failure, 2 on wrong
+# before adding a test. Documentation and comments need no tests. Exits 0 when nothing failed, 1 on a failure, 2 on wrong
 # usage.
 
 repo=$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/.." && pwd) || exit 2
@@ -22,10 +22,12 @@ usage() {
   cat <<'EOF'
 Usage: dhms test [options] [files or suites...]
 
-  (nothing)     lint and test the files git reports as changed
+  (nothing)     lint and test the files git reports as changed, except
+                documentation and files where only comments changed
   <file>        lint and test that file, e.g. bin/screenshot
   <suite>       run one suite, e.g. update (see --list)
   --all         lint every file and run every suite
+  --code-only   leave those out of the named files too (for the agent hooks)
   --list        show the suites and what they cover
   --no-live     skip the read-only checks of the running desktop
   --verbose     print passed tests too (the log always has them)
@@ -37,6 +39,25 @@ suite_meta() {
   sed -n "s/^# test:$2=//p" "$suites_dir/$1.sh" | head -n 1
 }
 
+# Did only documentation or plain comments change in this file? Comments that a
+# tool reads (dhms:, test:, shellcheck, qmllint) count as code, and so does a
+# file git does not know yet.
+docs_only() {
+  local file=$1 marker lines
+  [[ $file == *.md ]] && return 0
+  case "$file" in
+  *.json | *.css) return 1 ;;
+  *.qml | *.js | *.cjs | *.jsonc) marker='//' ;;
+  *.lua) marker='--' ;;
+  *) marker='#' ;;
+  esac
+  git ls-files --error-unmatch -- "$file" &>/dev/null || return 1
+  lines=$(git diff --no-ext-diff --no-color -U0 HEAD -- "$file" | sed -n '/^@@/,$p' | grep '^[+-]')
+  [[ -n $lines ]] || return 1
+  grep -qE "^.[[:space:]]*$marker (dhms:|test:|shellcheck |qmllint )" <<<"$lines" && return 1
+  ! grep -qvE "^.[[:space:]]*($marker( .*)?)?$" <<<"$lines"
+}
+
 suite_names() {
   local file
   for file in "$suites_dir"/*.sh; do
@@ -45,12 +66,13 @@ suite_names() {
   done
 }
 
-all=false live=true verbose=false
+all=false live=true verbose=false code_only=false
 files=() picked=()
 for arg in "$@"; do
   case "$arg" in
   --all) all=true ;;
   --no-live) live=false ;;
+  --code-only) code_only=true ;;
   --verbose | -v) verbose=true ;;
   --list)
     while read -r suite; do
@@ -92,9 +114,20 @@ if [[ $all == true ]]; then
   mapfile -t picked < <(suite_names)
 elif ((${#files[@]} + ${#picked[@]} == 0)); then
   scope="changed files"
+  code_only=true
   mapfile -t files < <({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
   if ((${#files[@]} == 0)); then
     echo "No changed files. Run everything with: dhms test --all"
+    exit 0
+  fi
+fi
+
+if [[ $code_only == true && $all == false ]]; then
+  code=()
+  for file in "${files[@]}"; do docs_only "$file" || code+=("$file"); done
+  files=("${code[@]}")
+  if ((${#files[@]} + ${#picked[@]} == 0)); then
+    echo "Only documentation or comments changed, no tests needed."
     exit 0
   fi
 fi

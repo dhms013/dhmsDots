@@ -5,8 +5,10 @@
 
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dhmsDots}"
 
-BOOTSTRAP=(base-devel git)
+BOOTSTRAP=(base-devel git gum) # gum: bin/keyrings reports with it
 PACMAN="sudo pacman -S --needed --noconfirm"
+export DHMSDOTS_PATH="$DOTFILES_DIR"
+export PATH="$DOTFILES_DIR/bin:$PATH"
 PARU="paru -S --needed --noconfirm"
 
 setup_pacman() {
@@ -21,7 +23,12 @@ setup_pacman() {
 
 install_bootstrap() {
   echo "==> Installing bootstrap packages"
-  $PACMAN "${BOOTSTRAP[@]}"
+  # pacman refuses every install while a repo in pacman.conf was never synced.
+  # On a new machine also upgrade, so new packages never meet older libraries.
+  # A machine that is already set up gets its updates from dhms-update.
+  local sync=-Syu
+  command -v paru >/dev/null && sync=-Sy
+  sudo pacman "$sync" --needed --noconfirm "${BOOTSTRAP[@]}"
 }
 
 install_paru() {
@@ -88,5 +95,14 @@ install_packages() {
 
 setup_pacman || exit 1
 install_bootstrap || exit 1
+
+# Before any omarchy package. Without the key the Arch packages still install.
+status=0
+keyrings || {
+  echo "==> The omarchy signing key could not be set up, so its packages will fail"
+  status=1
+}
+
 install_paru
-install_packages
+install_packages || status=1
+exit "$status"

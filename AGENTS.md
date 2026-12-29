@@ -69,10 +69,13 @@ stow configs into `~/.config`. Match existing shell/QML style; keep diffs minima
 - Shell: `#!/bin/bash` (not `env`), bash 5 `[[ ]]`/`(( ))`, 2-space indent, explanatory
   comments are the norm. Lint with `shellcheck` respecting `.shellcheckrc` (SC2155 disabled
   intentionally); sanity-check with `bash -n`.
-- **Tests are mandatory.** After your last edit run `dhms test` (lint plus the tests matching the
+- **Tests are mandatory for code changes.** After your last edit run `dhms test` (lint plus the tests matching the
   changed files); before reporting work across several areas run `dhms test --all`. Claude Code
   (`.claude/settings.json`) and OpenCode (`.opencode/plugins/dhms-test.js`) also run it after
   each edit; every other agent must run it itself.
+- **No tests for documentation.** When you only changed Markdown files or plain comments, run no
+  tests, and say that none were needed. Check the text against the code by reading instead.
+  Comments a tool reads (`dhms:`, `test:`, `shellcheck`, `qmllint`) count as code.
 - **Always report the test results**: passed, failed and skipped counts, the log path in
   `/tmp/dhms/`, and for each failure the test name, what was expected and what happened. Failures
   do not block finishing, but never leave them out.
@@ -85,8 +88,11 @@ stow configs into `~/.config`. Match existing shell/QML style; keep diffs minima
   on; hardware it lacks stays untested.
 
 ## Skills
-- When you auto-generate or update a skill of your own and it relates to managing this repo or
-  Arch Linux, also update `.agents/skills/` here with the relevant parts, in the same task.
+- **Automatic, never wait to be asked:** before the final report of a task, check whether it taught
+  something reusable about this repo or Arch Linux (a pitfall, a wrong assumption, a working test
+  method). If so, add it to `.agents/skills/` in the same task and name it in the report.
+- The same goes for a skill of your own that you create or update. If your skills are updated after
+  you reply, carry the relevant parts over at the start of your next task here.
 - Extend `.agents/skills/dhms-dotfiles/` first: details go in the matching `references/<topic>.md`,
   linked once from its directory's section in `SKILL.md`. Never cover a topic in two places. Create
   a separate skill only when the topic does not fit there.

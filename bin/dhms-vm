@@ -644,15 +644,29 @@ EOF
 }
 
 remove_vm() {
-  local remaining
-  if ! gum confirm --default=false "Remove the $(os_label) VM and delete all its data?"; then
+  local remaining storage="$HOME/.$OS-vm"
+  if ! gum confirm --default=false "Remove the $(os_label) VM and delete its disk ($storage)? Files in ~/$(os_label) are kept."; then
     echo "Removal cancelled by user"
     exit 1
   fi
 
   echo "Removing the $(os_label) VM..."
   if [[ -f $(compose_file) ]]; then
-    priv remove "$OS" || true
+    # Not authorized: the container may still run, so keep its disk and login.
+    priv remove "$OS" || {
+      echo "$DAEMON: could not remove the container, so nothing was deleted" >&2
+      exit 1
+    }
+  fi
+
+  # The container writes here as root, so some files may need sudo. A link is
+  # only unlinked, never followed.
+  rm -rf -- "$storage" 2>/dev/null
+  if [[ -e $storage || -L $storage ]]; then
+    sudo rm -rf -- "$storage" || {
+      echo "$DAEMON: could not delete $storage" >&2
+      exit 1
+    }
   fi
 
   rm -f "$HOME/.local/share/applications/dhms-vm-$OS.desktop"

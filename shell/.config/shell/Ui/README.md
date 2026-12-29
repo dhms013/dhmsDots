@@ -6,19 +6,19 @@ Reusable QML component library exported as `qs.Ui` by `qmldir`. Every bar widget
 
 | Group | Components | Purpose |
 |---|---|---|
-| Bar | `BarWidget`, `BarIconButton`, `BarIndicator`, `WidgetButton` | bar chips, icon buttons, indicator dots, and compact widget anchors |
+| Bar | `BarWidget`, `BarIconButton`, `BarIndicator`, `WidgetButton` | bar chips, icon buttons, state indicators, and compact widget anchors |
 | Surfaces | `BorderSurface`, `BorderOverlay`, `PopupCard`, `CursorSurface`, `PointerMoveGate`, `ScreenMoveRemap`, `Panel`, `PanelController`, `PanelKeyCatcher` | themed layer-shell surfaces, scrims, pointer/input routing, and panel open-state helpers |
-| Panel parts | `PanelHero`, `PanelSectionHeader`, `PanelSeparator`, `PanelSlider`, `PanelActionButton`, `PanelToolTip`, `KeyboardPanel` | layout blocks inside expanded panels and the in-shell keyboard |
+| Panel parts | `PanelHero`, `PanelSectionHeader`, `PanelSeparator`, `PanelSlider`, `PanelActionButton`, `PanelToolTip`, `KeyboardPanel` | layout blocks inside expanded panels, and the keyboard-focusable popup window that holds them |
 | Controls | `Button`, `ButtonGroup`, `ConfirmDialog`, `Dropdown`, `SearchableDropdown`, `MultiSelect`, `NumberField`, `TextField`, `Toggle`, `ToggleSwitch` | buttons, dialogs, selects, and editable fields with shared focus/keyboard behavior |
 | Content helpers | `OpticalGlyph`, `SizedImage`, `SpeedTestOverlay` | font glyph sizing, bounded images, and the shared two-dial gauge cluster |
 
 ## Live config
 
-Stowed to `~/.config/shell/Ui/`. The `qmldir` module is imported by path via the shell's import setup; there are no settings and no `shell.json` entry.
+Stowed to `~/.config/shell/Ui/`. Imported by module name as `qs.Ui`; there are no settings and no `shell.json` entry.
 
 ## Integration
 
-Components read `Colors.*` and structural tokens from `qs.Commons` (`Colors`, `Style`, `Border`), so a theme change applies everywhere without reloading plugins. The dev gallery in `../plugins/dev-gallery/` renders every component as a live smoke test; add a section there when adding a new common component.
+Components read `Colors.*` and structural tokens from `qs.Commons` (`Colors`, `Style`, `Border`), so a theme change applies everywhere without reloading plugins. The dev gallery in `../plugins/dev-gallery/` renders the panel controls and form fields as a live smoke test; add a section there when adding a new common component.
 
 ## Generated state
 

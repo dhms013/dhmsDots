@@ -25,7 +25,7 @@ btop/.config/btop/themes/current.theme -> ~/.config/btop/themes/current.theme
 ## Generated state
 
 The symlink points to generated `~/.config/themes/current/theme/btop.theme`,
-rendered by `theme-template` from `themeLists/<name>/btop.theme` and
+rendered by `theme-template` from `themeLists/<name>/btop.theme` or
 [`themed/btop.theme.tpl`](../../../themes/.config/themes/themed/btop.theme.tpl).
 Edit sources, not output. `save_config_on_exit = true` lets btop rewrite
 `btop.conf` in place.

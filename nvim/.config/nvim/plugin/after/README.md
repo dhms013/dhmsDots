@@ -7,7 +7,7 @@ calls win over theme defaults.
 
 | File | Role |
 | --- | --- |
-| `transparency.lua` | sets `bg = "none"` for core, Telescope, neo-tree/nvim-tree, and notify groups |
+| `transparency.lua` | sets `bg = "none"` for core, which-key, Telescope, neo-tree/nvim-tree, and notify groups |
 
 ## Live config
 

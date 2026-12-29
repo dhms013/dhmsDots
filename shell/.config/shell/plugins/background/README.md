@@ -1,6 +1,6 @@
 # Background
 
-First-party wallpaper service (`dhms.background`, kind `service`) that renders the desktop and cross-fades between images from inside `dhms-shell`.
+First-party wallpaper service (`dhms.background`, kind `service`) that renders the desktop and reveals new images with a slanted wipe from inside `dhms-shell`.
 
 ## Contents
 
@@ -9,7 +9,7 @@ First-party wallpaper service (`dhms.background`, kind `service`) that renders t
 | `manifest.json` | id `dhms.background`, kinds `["service"]`, service entry point `Background.qml` |
 | `Background.qml` | resolves `~/.config/themes/current/background` with `readlink -f`, draws old/incoming layers, and owns the `background` IPC target |
 
-IPC methods: `refresh`, `set`, `setInstant`, `transition`, and `themeTransition(paths + base64 theme payloads)`.
+IPC methods: `refresh`, `set`, `setInstant`, `transition`, and `themeTransition <fromPath> <path> <finalPath> <colorsB64> <shellB64>`.
 
 ## Live config
 
@@ -17,7 +17,7 @@ Stowed to `~/.config/shell/plugins/background/`. First-party services mount at s
 
 ## Integration
 
-`dhms-shell background ...` forwards to the target. Theme switching calls `themeTransition` so the new wallpaper reveal and `shell applyTheme` colors land together; `Colors`/`Style` are updated at reveal time with a fallback timer. Right-click-style hooks summon `dhms.image-picker` and the menu's `setup.themes` row. `SUPER+CTRL+SPACE` and `SUPER+CTRL+SHIFT+SPACE` in `hypr/.config/hypr/keybindings.lua` open those pickers.
+`dhms-shell background ...` forwards to the target. `background-set` and theme switching (`theme-template`) call `set`; theme colors arrive separately through `shell applyTheme`. `themeTransition` takes both in one call and updates `Colors`/`Style` when the reveal starts, with a 300ms fallback timer. Double-left-click on the desktop summons `dhms.image-picker`; double-right-click opens the theme picker (`dhms-theme-switcher`) and applies the choice. In `hypr/.config/hypr/keybindings.lua`, `SUPER+CTRL+SPACE` toggles the image picker and `SUPER+CTRL+SHIFT+SPACE` runs `dhms-theme-switcher`.
 
 ## Generated state
 

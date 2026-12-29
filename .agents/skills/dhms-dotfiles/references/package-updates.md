@@ -83,6 +83,8 @@ comments is not proof that the branch ever runs.
 - Copy the look of `post_update`/`show_update_log` for update lists: a
   `gum style` box, then `gum log` lines as `pkg: installed -> available` with
   the source.
+- To check which version of a step runs, have stand-in steps log the branch and the
+  file contents they see. Checking only the final state misses a wrong order.
 - `dhms-floating-terminal` always ends with a keypress prompt. Use
   `dhms-terminal` for a window that must close at once.
 - Test with stand-ins for `pacman`, `pacman-conf`, `checkupdates`, `paru`,
@@ -109,3 +111,28 @@ The `.1` suffix sorts above the installed release and below the next official
 one, so the official rebuild replaces it. Give the check that proves the fix
 and the rollback (`sudo pacman -S extra/<pkg>`), and say which commands have
 not been run.
+
+## 5. Set up an extra repo in the installer
+
+The order matters:
+
+1. Copy the `pacman.conf` that lists the repo.
+2. Sync before the first install. While any listed repo has no database, pacman
+   refuses every install with `could not find database`, Arch packages included. Use
+   `-Syu` on a new machine to avoid a partial upgrade; on one that is already set up
+   use `-Sy` and leave upgrades to `pkg-update`, which keeps the source rules.
+3. Trust the signing key through `bin/keyrings`, after installing what it uses
+   (`gum`). The public key ships as `packages/pacman/omarchy.asc`, so a new machine
+   needs no keyserver.
+4. Install the repo's own keyring package for later keys, then its packages. If the
+   key step fails, still install the Arch packages, but report the run as failed.
+
+A keyring can hold several keys. Check which one signs the packages:
+`curl -fsSL <package url>.sig | gpg --list-packets`.
+
+Prove it with the real pacman, without root: `bwrap --unshare-user --uid 0 --gid 0
+--unshare-pid --die-with-parent` with network access and scratch `--dbpath`,
+`--cachedir` and `--gpgdir`. Remove `DownloadUser` from the config copy and add
+`--disable-sandbox --logfile /dev/null`. Download one small package with `-Swdd`,
+once without the key (must be rejected) and once with it. Without
+`--die-with-parent`, the `gpg-agent` it starts keeps the sandbox alive.

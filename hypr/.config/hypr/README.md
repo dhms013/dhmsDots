@@ -10,15 +10,16 @@ package does not ship a `hyprland.conf`.
 |------|------|
 | `hyprland.lua` | Entry point; prepends generated-theme Lua and repo dirs to `package.path`, requires the modules below, then conditionally requires a generated theme module |
 | `autostart.lua` | On `hyprland.start`: hypridle, primary-selection clipboard, one Quickshell process, dbus env, power profiles, fcitx5 |
-| `envs.lua` | Wayland/Qt/Electron/NVIDIA env vars, optional generated `gum_env`, xwayland and ecosystem settings; uses `paths.lua` |
+| `envs.lua` | Wayland/Qt/Electron env vars, NVIDIA ones only while the `nvidia_drm` driver is loaded, optional generated `gum_env`, xwayland and ecosystem settings; uses `paths.lua` |
 | `input.lua` | `us` layout with `altwin:swap_alt_win,caps:swapescape`, 3-finger workspace swipe, device tweaks |
 | `keybindings.lua` | Shell IPC menus, apps, window management, raw-keycode resize/workspaces, universal clipboard, media/brightness, screenshots |
 | `looknfeel.lua` | Gaps, borders, shadows, opacity, dwindle/scrolling, bezier curves, animations |
 | `monitors.lua` | HDMI-A-1 / DP-2 / eDP-1 placement; detects a laptop panel through `/sys/class/drm/card*-eDP-1/status` |
-| `windows.lua` | Window rules for opacity, floating tools, the terminal tag, and misc settings |
+| `monitor-mirror.lua` | Turns mirroring on and off and restores the layout when monitors change; required by `monitors.lua` |
+| `windows.lua` | Window rules for opacity, floating tools, the terminal tag, the `noidle` tag (keeps the screen awake; `dhms-update` sets it), and misc settings |
 | `paths.lua` | `home`, `confPath` (`XDG_CONFIG_HOME` aware), `dhmsDots` |
 | `require_all.lua` | `find`-based Lua module loader with optional reload; helper, unused by the entry point |
-| `hypridle.conf` | Lock, dim, screen-off and suspend listeners calling `dhms-lock`, `setup-screen`, `dhms-system-wake --resume` |
+| `hypridle.conf` | Lock, keyboard-backlight, screen-off and suspend listeners calling `dhms-lock`, `setup-screen`, `brightnessctl`, `dhms-system-wake --resume` |
 | `xdph.conf` | Portal screencast settings and the custom picker binary |
 | `.luarc.json` | Lua language server stubs from `/usr/share/hypr/stubs` plus the `hl` global |
 
@@ -34,7 +35,7 @@ reload` (or `theme-set`, which reloads).
 
 ## Integration
 
-- Apps launch via `uwsm-app --` or `dhms-*` helpers; `SUPER+RETURN` uses [`dhms-terminal-open`](../../../bin/dhms-terminal-open) (foot).
+- Apps launch via `uwsm-app --` or `dhms-*` helpers, except Discord and Telegram, which start directly; `SUPER+RETURN` uses [`dhms-terminal-open`](../../../bin/dhms-terminal-open) (foot).
 - Menus and panels are shell IPC, e.g. `dhms-shell shell toggle dhms.menu
   '{"menu":"root"}'`; other binds call `theme-set`, `dhms-lock`, `screenshot`,
   `screenrecord`, `dhms-audio-*`, and `dhms-brightness-display`.
@@ -46,8 +47,8 @@ reload` (or `theme-set`, which reloads).
   [hyprland-preview-share-picker](../../../hyprland-preview-share-picker/.config/hyprland-preview-share-picker/README.md);
   autostart launches the [shell](../../../shell/.config/shell/README.md).
 - mainMod is SUPER (physically swapped with ALT): do not "fix" bind spelling.
-  `code:20` / `code:21` are raw evdev keycodes used deliberately so resize and
-  workspace binds survive keyboard-layout changes.
+  `code:10`–`code:19` (workspaces) and `code:20` / `code:21` (resize, move workspace
+  to another monitor) are raw keycodes used deliberately so these binds survive keyboard-layout changes.
 
 ## Generated state
 

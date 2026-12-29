@@ -25,11 +25,11 @@ normalize_omarchy_siglevel() {
 }
 
 # The omarchy repo is SigLevel-required, so its packages refuse to verify
-# until this key is trusted. Trust it BEFORE pacman -Sy below, or a slow
-# keyserver would abort the whole sync for one untrusted database.
+# until this key is trusted. The key ships with this repo, so a new machine
+# needs no keyserver; omarchy-keyring, installed below, adds any later keys.
 if ! sudo pacman-key --list-keys "$OMARCHY_KEY" &>/dev/null; then
   gum log --level info "Trusting the omarchy repository signing key"
-  sudo pacman-key --recv-keys "$OMARCHY_KEY" --keyserver keys.openpgp.org
+  sudo pacman-key --add "${DHMSDOTS_PATH:-$HOME/.dhmsDots}/packages/pacman/omarchy.asc"
 fi
 sudo pacman-key --lsign-key "$OMARCHY_KEY" >/dev/null 2>&1 || true
 normalize_omarchy_siglevel

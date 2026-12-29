@@ -20,7 +20,7 @@ reread it.
 ## Generated state
 
 The target is rendered by `theme-template` from `themeLists/<name>/btop.theme`
-and [`themed/btop.theme.tpl`](../../../../themes/.config/themes/themed/btop.theme.tpl).
+or [`themed/btop.theme.tpl`](../../../../themes/.config/themes/themed/btop.theme.tpl).
 The absolute `/home/dhms` path breaks elsewhere; edit sources, not output.
 
 ## Conventions

@@ -15,7 +15,7 @@ Seven still wallpapers for the [Nord theme](../README.md).
 `~/Pictures/backgrounds`. Rotation is picker/theme driven, not timed.
 
 ## Integration
-`current/background` feeds the shell; previews fall back to the first wallpaper.
+`current/background` feeds the shell; previews use the parent `preview.png`.
 
 ## Generated state
 This dir is source; `current/` copies, `current/background`, and cached previews

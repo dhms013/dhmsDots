@@ -26,7 +26,7 @@ pacman)
     # With no names, tests that need a package list replace this command.
     for pkg in "$@"; do grep -qxF -- "$pkg" "$HOME/installed" 2>/dev/null || exit 1; done
     ;;
-  -S)
+  -S | -Sy | -Syu)
     for pkg in "${@:2}"; do [[ $pkg == -* ]] || echo "$pkg" >>"$HOME/installed"; done
     ;;
   esac

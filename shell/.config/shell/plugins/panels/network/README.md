@@ -18,7 +18,7 @@ Stowed to `~/.config/shell/plugins/panels/network/`. Standard first-party rules 
 
 ## Integration
 
-Uses `Quickshell.Networking` (NetworkManager backend) for devices/networks and `dhms-network-status --verbose` for connection/throughput/ping data. `dhms-network-band` owns band state; `dhms-network-qr` and `dhms-network-speedtest` back the QR and speed-test buttons. Throughput samples are polled ~1.5s apart while open; credentials are never persisted by the QML.
+Uses `Quickshell.Networking` (NetworkManager backend) for devices/networks and `dhms-network-status --verbose` for connection/throughput/ping data. `dhms-network-band` owns band state; `setup-dns` reads the DNS provider and, in a floating terminal, changes it. The QR and speed-test buttons summon `dhms.wifiqr` and `dhms.speedtest`. Enterprise Wi-Fi connects through `nmcli`. Status is polled every second while open; credentials are never persisted by the QML.
 
 ## Generated state
 

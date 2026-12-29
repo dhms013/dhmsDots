@@ -18,12 +18,20 @@ The runtime layout:
 ```
 shell/
   shell.qml              entry point (ShellRoot)
+  shell.json             live user config (see Persisted state)
+  Commons/               theme, style, and helper singletons (qs.Commons)
+  Ui/                    shared QML components (qs.Ui)
+  config/                default shell.json and launcher.hides
   services/
     PluginRegistry.qml   discovers, validates plugins, looks up enabled state in shell.json
     BarWidgetRegistry.qml unified registry for bar widgets (1p + 3p)
-  plugins/
+    AppLibrary.qml       desktop entries, icons, and launching
+    AppSearch.js         app search and sorting helpers
+    hidden-entries.sh    lists desktop entries hidden by their own flags
+  plugins/               first-party plugins (see plugins/README.md)
+    agents/
     background/          wallpaper service
-    bar/                 first-party plugins (see plugins/README.md)
+    bar/
     clipboard/
     dev-gallery/
     emojis/
@@ -92,10 +100,10 @@ Supported `kinds`:
 
 Only one `bar` plugin is active at a time. Missing or invalid selections fall
 back to the built-in `dhms.bar`, so users always have a safe path home.
-Panels, overlays, and menus are loaded when summoned. Plugins that need
-to outlive a single summon can set `keepLoaded: true` (e.g. the image
-picker keeps its overlay window mounted between summons). First-party
-services are loaded at startup.
+Panels, overlays, and menus are loaded when summoned. Plugins that need to
+outlive a single summon can set `keepLoaded: true`, which loads them at
+startup and keeps them mounted (e.g. the image picker's overlay window).
+First-party services are loaded at startup.
 
 The full schema lives in `services/PluginRegistry.qml`.
 
@@ -117,10 +125,10 @@ dhms plugin remove acme.weather
 > enabling, and updates show a diff of the changes before touching anything.
 > Only add repos whose code you are willing to run.
 
-Each command is **interactive** when run bare in a terminal (gum pickers,
-confirmation, a diff to review) and fully **non-interactive** when given
-arguments. Pass `--yes` to skip every prompt — this is the path for scripts and
-AI agents:
+`add`, `update`, and `remove` are **interactive** in a terminal (gum prompts,
+confirmation, a diff to review). Pass `--yes` to skip every prompt; without a
+terminal they stop at the first confirmation unless it is set, so this is the
+path for scripts and AI agents:
 
 ```bash
 dhms plugin add https://github.com/acme/dhms-weather.git --enable --yes
@@ -165,13 +173,13 @@ dhms plugin clone dhms.clock
 ```
 
 Cloning switches from the built-in to the new personal plugin, preserving an
-existing bar widget's position and settings. Setup > Plugins > Clone provides
+existing bar widget's position and settings. `dhms menu plugin clone` provides
 the interactive picker, then opens the new `<username>.*` directory in `$EDITOR`.
 Existing shortcuts and shell IPC calls made to the built-in id are routed to
 the enabled clone, so cloning does not require changing its callers. Removing
 an active clone switches back to its built-in source.
 Saving a file anywhere under `~/.config/dhms/plugins/` reloads plugin code
-automatically; `dhms-shell shell rescanPlugins` remains available to force a reload.
+automatically (through `inotifywait`); `dhms-shell shell rescanPlugins` remains available to force a reload.
 
 First-party plugins under `$DHMSDOTS_PATH/shell/.config/shell/plugins/`
 are discovered the same way and load
@@ -181,9 +189,10 @@ to add again. A full bar has no off state and is replaced by enabling another.
 
 ## IPC contract
 
-The shell exposes a single `shell` IPC target plus whatever extra targets
-individual plugins register (e.g. the image picker's `image-selector`
-target, plus `media`, `notifications`, and `background`). The menu
+`shell.qml` exposes the `shell` IPC target, `image-selector` (the image
+picker), and `app-library` (`ping`, `hide <id>`, `hidden <id>`). Individual
+plugins register extra targets (e.g. `media`, `notifications`, and
+`background`). The menu
 keybind uses the shell target to summon the first-party `dhms.menu`
 plugin instead of running a separate Quickshell instance.
 
@@ -202,19 +211,24 @@ plugin instead of running a separate Quickshell instance.
 | `putBarWidget <id> <placementJson>`      | `ok` / error | place a bar widget without duplicating an entry  |
 | `moveBarWidget <id> <placementJson>`     | `ok` / error | move a bar widget to another bar section         |
 | `setBarWidget <id> <key> <valueJson> <selectorJson>` | `ok` / error | change an inline widget setting      |
+| `togglePanelAt <section> <index>`        | id / `unknown` | toggle the Nth visible panel of a bar section, from 1 |
 | `toggleBarTransparency`                  | `ok` / `no-bar` | flip the bar's transparent look              |
 | `applyTheme <colorsB64> <shellB64>`      | `ok`    | swap theme colors and shell variables live             |
+| `previewTheme <colorsB64> <shellB64>`    | `ok`    | show another theme's colors until cleared              |
+| `clearThemePreview <colorsB64>`          | `ok`    | drop the preview and load the given colors             |
+| `listShellConfig`                        | JSON    | the `shell.json` content in effect                     |
+| `debugBarGeometry`                       | JSON    | position and size of every mounted bar widget          |
 
 Direct invocation:
 
 ```
-qs ipc -n -p $DHMSDOTS_PATH/shell/.config/shell call -- shell ping
+qs ipc -n -p "$HOME/.config/shell" call -- shell ping
 ```
 
-Hyprland autostart launches the shell directly with `qs -p
-$DHMSDOTS_PATH/shell/.config/shell` (or the stowed `~/.config/shell`).
-Use `restart-quickshell` to stop every running instance of that config
-and launch one fresh shell process.
+Hyprland autostart launches the shell with `uwsm-app -- quickshell -p
+"$HOME/.config/shell"`. Quickshell matches IPC calls by the exact `-p` path,
+so use the same one. Use `restart-quickshell` to stop every running
+`quickshell` process and launch one fresh shell.
 
 A convenience wrapper, [`dhms-shell`](../../../bin/dhms-shell), forwards IPC
 calls to the running shell. It does not start the shell.
@@ -228,58 +242,71 @@ dhms-shell shell rescanPlugins
 
 **Note on `setPluginEnabled`:** the `enabled` argument is a string. Only the
 literal `"true"` enables the plugin; every other value (including `"True"`,
-`"1"`, `"yes"`, or omitted) disables it. This keeps the IPC surface
+`"1"`, or `"yes"`) disables it. This keeps the IPC surface
 type-stable across QML's `string`-only IPC arguments.
 
 ## Persisted state
 
-There is one user config file. Everything that distinguishes your
-customization from the shipped defaults lives in it.
+There is one user config file for layout and plugins. Everything that
+distinguishes your customization from the shipped defaults lives in it.
 
 | Path                              | Owner          | Purpose                                                |
 |-----------------------------------|----------------|--------------------------------------------------------|
 | `~/.config/shell/shell.json`    | the shell      | full layout + per-entry settings + enabled plugin list |
+| `~/.config/dhms/shell.toml`       | user           | optional style overrides on top of the active theme    |
 | `~/.config/dhms/plugins/<id>/`  | user           | drop-in third-party plugin source files                |
 
-The `$DHMSDOTS_PATH/shell/.config/shell/config/shell.json` default config
-describes the fresh-install state. When the user has no `shell.json`, the
-shell uses the defaults verbatim. Once the user customizes anything,
-`shell.json` becomes the authoritative file — we do **not** deep-merge
-defaults back in.
+The `$DHMSDOTS_PATH/shell/.config/shell/config/shell.json` default config is
+the fallback. When the user has no `shell.json`, the shell uses the defaults
+verbatim. This repo tracks a `shell.json` next to `shell.qml` and stows it to
+`~/.config/shell/shell.json`, so a stowed machine starts from that file and
+changes made in the bar show up in the checkout. Once the user customizes
+anything, `shell.json` becomes the authoritative file — we do **not**
+deep-merge defaults back in.
 
 ### shell.json shape
+
+The defaults in [`config/shell.json`](config/shell.json):
 
 ```json
 {
   "version": 1,
+  "menu": { "maxRows": 5 },
+  "idle": { "screensaver": 150, "lock": 300 },
   "bar": {
-    "id": "dhms.bar",
     "position": "top",
     "transparent": false,
     "centerAnchor": "dhms.clock",
     "layout": {
       "left": [
-        { "id": "dhms.menu" },
         { "id": "dhms.system-monitor" },
-        { "id": "dhms.indicators" },
-        { "id": "dhms.weather" }
+        { "id": "dhms.workspaces" }
       ],
       "center": [
-        { "id": "dhms.workspaces" },
-        { "id": "dhms.keyboard-layout" }
+        { "id": "dhms.indicators" },
+        {
+          "id": "dhms.clock",
+          "format": "dddd HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "verticalFormat": "HH\n\u2014\nmm"
+        },
+        { "id": "dhms.keyboard-layout" },
+        { "id": "dhms.weather" },
+        { "id": "dhms.system-update" }
       ],
       "right": [
+        { "id": "dhms.network-speed" },
         { "id": "dhms.tray" },
-        { "id": "dhms.clock", "format": "ddd d MMM HH:mm" },
-        { "id": "dhms.monitor" },
-        { "id": "dhms.network" },
         { "id": "dhms.bluetooth" },
+        { "id": "dhms.network" },
         { "id": "dhms.audio" },
+        { "id": "dhms.monitor" },
         { "id": "dhms.power" }
       ]
     }
   },
-  "plugins": []
+  "plugins": [],
+  "disabledPlugins": []
 }
 ```
 
@@ -287,7 +314,7 @@ defaults back in.
 
 1. **The active bar option is `bar.id`.** Omit it or set it to `dhms.bar`
    to use the built-in bar. Set it to another plugin id whose manifest declares
-   `kind: "bar"` to replace the full bar.
+   `kinds: ["bar"]` to replace the full bar.
 2. **Every plugin instance is one entry.** Either in `bar.layout.<section>`
    for bar widgets, or in `plugins[]` for panels, overlays, services,
    menus, and anything else non-bar.
@@ -295,16 +322,15 @@ defaults back in.
    separate per-plugin settings file, no merge layers. The fields on each
    entry are the values the plugin sees.
 4. **Built-in widget ids are namespaced.** Use ids such as `dhms.clock`,
-   `dhms.audio`, and `dhms.network`. The migration rewrites older ids
-   like `Clock` and `AudioPanel` forward.
+   `dhms.audio`, and `dhms.network`.
 5. **Third-party enabled ⇔ present.** A third-party plugin is enabled iff
    its id appears somewhere in shell.json. For full bar options, that means
    `bar.id`; for bar widgets, plugin enable/disable adds/removes layout entries;
    other plugin kinds are enabled the same way. First-party non-bar plugins
    are enabled unless listed in `disabledPlugins[]`.
 6. **Multiple instances** are allowed when a manifest sets
-   `allowMultiple: true`. Each instance is independent — e.g. two clock
-   widgets in different timezones are just two `{"id":"dhms.clock", "timezone": ...}`
+   `allowMultiple: true`. Each instance is independent — e.g. two
+   spacers of different widths are just two `{"id":"dhms.spacer", "size": ...}`
    entries with their own values.
 7. **`version: 1` is required** at the top level. The shell will fall back
    to defaults rather than load an unknown version.

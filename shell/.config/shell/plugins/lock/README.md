@@ -7,20 +7,22 @@ Session-lock service (`dhms.lock`, kind `service`) built on Quickshell's native 
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.lock`, kinds `["service"]`, `keepLoaded: true`, entry `Service.qml` |
-| `Service.qml` | lock request/screen stabilization, PAM `dhms-lock-password` and `dhms-lock-fingerprint`, stranded-lock recovery, blur/background handling, `lock` IPC target |
+| `Service.qml` | lock request/screen stabilization, PAM `dhms-lock-password` and `dhms-lock-fingerprint`, stranded-lock recovery, background handling, display blanking after 30s without input, `lock` IPC target |
 | `LockView.qml` | presentational surface: clock/date, password dots with clipping-aware scaling, fingerprint slot, error state, submit/wake signals |
+
+IPC methods are `lock`, `isLocked`, `status`, `preview`, and `hidePreview`.
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/lock/`. First-party services mount at startup; `keepLoaded` and `disabledPlugins[]` apply. No `shell.json` entry is needed. `SUPER+CTRL+L` runs `dhms-lock` from `hypr/.config/hypr/keybindings.lua`; idle locking itself is system hypridle, not this plugin.
+Stowed to `~/.config/shell/plugins/lock/`. First-party services mount at startup; disable with `disabledPlugins[]`. No `shell.json` entry is needed. `SUPER+CTRL+L` runs `dhms-lock` from `hypr/.config/hypr/keybindings.lua`; idle locking itself is system hypridle, not this plugin.
 
 ## Integration
 
-Background comes from `~/.config/themes/current/background`, colors from `Colors.lock.*` and `Style`, corners from Hyprland rounding. Fingerprint availability is detected from `/etc/pam.d/dhms-lock-fingerprint` plus `fprintd-list`, and the lid state decides whether to show the sensor. `dhms-hyprland-session-locked` notifies the compositor side.
+Background comes from `~/.config/themes/current/background`, colors from `Colors.lock.*`, fonts from `Style`; the password field has square corners. Fingerprint availability is detected from `/etc/pam.d/dhms-lock-fingerprint` plus `fprintd-list`. `dhms-hyprland-session-locked` asks Hyprland whether a lock left by an earlier shell is still held, so the service can take it over. Blanking runs `dhms-brightness-keyboard off` and `dhms-brightness-display off`; input and unlock run `dhms-system-wake`.
 
 ## Generated state
 
-`~/.local/state` is used for lock event/log state; `/etc/pam.d/dhms-lock-*` are system files owned by the installer, not by this plugin. Lock state is in memory and deliberately recomputed from live session state.
+No files owned here. Lock events go to the shell log, and `status` returns the last one; `/etc/pam.d/dhms-lock-*` are system files written by `dhms-apply-lock-pam`, not by this plugin. Lock state is in memory and deliberately recomputed from live session state.
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2016
 # test:summary=A fresh install sets everything up, and a failed step is never reported as complete
-# test:covers=install.sh packages/scripts/* packages/pkgList config/* bin/setup-herdr bin/dhms-apply-lock-pam
+# test:covers=install.sh packages/scripts/* packages/pkgList config/* packages/pacman/* bin/keyrings bin/setup-herdr bin/dhms-apply-lock-pam
 
 STATE=.local/state/dhms/migrations
 
@@ -16,6 +16,8 @@ fixture() {
   SB_MOUNTS+=(--bind "$SB/clone" /home/tester/.dhmsDots)
   fake xdg-settings xdg-mime herdr pkill pgrep killall update-desktop-database hyprctl gsettings makepkg \
     dhms-shell helium-browser update-mime-database
+  # Every Arch system has this one.
+  echo archlinux-keyring >"$SB_HOME/installed"
   # install.sh pulls first; the mounted repo is read-only.
   fake git
   fake_script stow 'echo "stow $*" >>"$HOME/calls.log"; [[ -n ${FAKE_FAIL:-} && "stow $*" =~ $FAKE_FAIL ]] && exit 1; exec /usr/bin/stow -d "$HOME/.dhmsDots" -t "$HOME" "$@"'
@@ -66,4 +68,43 @@ test_failed_package_is_reported() {
 
 test_package_list_has_no_duplicates() {
   assert_eq "$(grep -vE '^\s*(#|$)' "$REPO/packages/pkgList" | sort | uniq -d)" "" "duplicate packages"
+}
+
+# pacman refuses every install while a repo in pacman.conf was never synced.
+test_databases_are_synced_before_the_first_install() {
+  fixture
+  run bash /home/tester/.dhmsDots/packages/scripts/install.sh >/dev/null 2>&1
+  assert_contains "$(grep '^pacman -S[^i]*' "$CALLS" | head -n 1)" "pacman -Sy" "first install"
+}
+
+test_omarchy_key_is_trusted_before_its_packages() {
+  local order
+  fixture
+  run bash /home/tester/.dhmsDots/packages/scripts/install.sh >/dev/null 2>&1
+  order=$(grep -nE 'pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571|^pacman -S .*helium-browser-bin' "$CALLS" | head -n 1)
+  assert_contains "$order" "pacman-key --lsign-key" "the key comes first"
+}
+
+test_untrusted_omarchy_key_is_reported() {
+  local out
+  fixture
+  out=$(run "FAKE_FAIL=^sudo pacman-key" bash /home/tester/.dhmsDots/packages/scripts/install.sh 2>&1) &&
+    fail "succeeded without the key"
+  assert_contains "$out" "omarchy" "the reason is named"
+  grep -qxF shellcheck "$SB_HOME/installed" || fail "the Arch packages were not installed"
+}
+
+# The real pacman-key, with its own keyring and as root of the sandbox only.
+test_shipped_key_can_be_trusted() {
+  local out
+  command -v pacman-key >/dev/null || skip "pacman-key is not installed"
+  sandbox
+  # shellcheck disable=SC2016
+  out=$(SB_MOUNTS+=(--unshare-user --uid 0 --gid 0) && run bash -c '
+    key=40DFB630FF42BCFFB047046CF0134EE680CAC571
+    /usr/bin/pacman-key --gpgdir ~/gnupg --init &&
+    /usr/bin/pacman-key --gpgdir ~/gnupg --add ~/.dhmsDots/packages/pacman/omarchy.asc &&
+    /usr/bin/pacman-key --gpgdir ~/gnupg --lsign-key $key &&
+    /usr/bin/pacman-key --gpgdir ~/gnupg --list-keys $key' 2>&1) || fail "$out"
+  assert_contains "$out" "[  full  ] Omarchy" "the key is trusted"
 }

@@ -1,6 +1,6 @@
 // OpenCode v2 project plugin: after an edit, write or patch, run bin/dhms-test
 // (lint plus the matching tests) and append the result to the tool output, so
-// the model sees it. Same check as .claude/hooks/test-edited.sh.
+// the model sees it. Documentation and comments are skipped. Same check as .claude/hooks/test-edited.sh.
 
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
@@ -13,7 +13,7 @@ const PATCH_TOOLS = new Set(["patch", "apply_patch", "multiedit"]);
 
 function test(files) {
   return new Promise((resolve) => {
-    execFile(path.join(repo, "bin", "dhms-test"), files, { cwd: repo, timeout: 300_000 }, (error, stdout, stderr) => {
+    execFile(path.join(repo, "bin", "dhms-test"), ["--code-only", ...files], { cwd: repo, timeout: 300_000 }, (error, stdout, stderr) => {
       resolve({ failed: Boolean(error), text: `${stdout}${stderr}`.trim() });
     });
   });
@@ -42,6 +42,7 @@ export default {
       if (!files) return;
 
       const { failed, text } = await test(files);
+      if (text.startsWith("Only documentation")) return;
       const note = `[dhms-test ${failed ? "failed" : "passed"}]\n${text}`;
       event.result = {
         ...event.result,

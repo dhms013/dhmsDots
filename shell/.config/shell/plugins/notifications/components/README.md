@@ -6,7 +6,7 @@ Shared visual pieces used by the notification service, its history replay, and `
 
 | File | Role |
 |---|---|
-| `NotificationCard.qml` | standalone `BorderSurface` card with icon/body/countdown/action layout; accepts a `notification` object and `compact`, `urgency`, `glyph`, `countdown`, and `closable` flags |
+| `NotificationCard.qml` | standalone `BorderSurface` card with icon, summary, body, and a close button on hover; takes `app`, `appIcon`, `summary`, `body`, `image`, `glyph`, `urgency`, `timestamp`, `cornerRadius`, and `fontFamily`, and emits `cardClicked` and `closeRequested` |
 
 The component deliberately contains no service logic: it never writes state, dismisses popups, or touches the notification daemon. It uses `Colors.notifications.*`, `Colors.urgent`, and `Border.surfaceSpec("notifications", ...)` so every caller looks identical.
 
@@ -16,7 +16,7 @@ Stowed to `~/.config/shell/plugins/notifications/components/`. Imported by relat
 
 ## Integration
 
-`Service.qml` instantiates one card per live popup and another per history replay row. `dhms-notification-send`'s `-g` flag feeds the `glyph` property, so CLI toasts keep their bell/lock icon without leaking raw markup.
+`Service.qml` instantiates one card per `popupModel` row, which holds live popups and replayed history alike, and owns the countdown. `dhms-notification-send`'s `-g` flag feeds the `glyph` property, so CLI toasts keep their bell/lock icon without leaking raw markup.
 
 ## Generated state
 

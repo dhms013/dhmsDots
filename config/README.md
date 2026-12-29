@@ -14,6 +14,7 @@
 | [`uwsm/`](uwsm/README.md) | environment for apps launched through `uwsm-app --` |
 | [`wireplumber/`](wireplumber/README.md) | ALSA soft-mixer rule fragment |
 | [`xdg-desktop-portal/`](xdg-desktop-portal/README.md) | portal backend preference |
+| `xdg-terminals.list` | default terminal for `xdg-terminal-exec`: foot |
 | [`yazi/`](yazi/README.md) | file manager settings, keys, and vendored trash plugin |
 
 ## Live config
