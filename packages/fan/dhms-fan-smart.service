@@ -1,0 +1,15 @@
+[Unit]
+Description=Run the ThinkPad fan at full speed while the CPU stays hot
+ConditionPathExists=/proc/acpi/ibm/fan
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/lib/dhms/dhms-fan-smart
+# Runs after every stop, including a crash, so the fan returns to auto.
+ExecStopPost=/usr/local/lib/dhms/dhms-fan-smart --release
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=dhms-fan-smart
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 ---
 name: dhms-dotfiles
-description: Maintain and verify dhmsDots on Arch Linux. Use for Hyprland Lua, Quickshell plugins, bar CPU use, theme rendering and previews, package sources and updates, terminal copy/scroll/key problems, dhms commands, and bootstrap migrations.
+description: Maintain and verify dhmsDots on Arch Linux. Use for Hyprland Lua, Quickshell plugins, bar CPU use, theme rendering and previews, package sources and updates, terminal copy/scroll/key problems, dhms commands, root services, ThinkPad fan and heat, and bootstrap migrations.
 ---
 
 # Maintain dhmsDots
@@ -38,6 +38,16 @@ Run `bin/dhms commands --check` for dispatcher changes.
 
 For `pkg-update`, `dhms-update`, package sources and rebuilds:
 [package-updates.md](references/package-updates.md).
+
+For `dhms-fan`, an overheating laptop, or any systemd service that runs as
+root: [thinkpad-fan.md](references/thinkpad-fan.md).
+
+Write helpers and services in Bash, and use an existing `dhms-*` helper before
+the tool it wraps. For power profiles, `dhms-powerprofiles-list --active-state`
+reads and `dhms-powerprofiles-set` changes and saves the choice. If a system
+command written in Python (such as `powerprofilesctl`) fails on a missing
+module, retry with `PATH=/usr/bin:$PATH`: an agent's own virtualenv can hide the
+system packages.
 
 ## `packages/`: bootstrap and migrations
 

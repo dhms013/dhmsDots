@@ -76,7 +76,7 @@ nightlight; screenshots, recording, clipboard, browser; network, VM, setup,
 terminals, notifications, OSD.
 
 `requires-sudo=true` marks `fan`, `migrate run`, `network tailscale`/`wifi`,
-`pkg` install/update/remove/orphan cleanup, `setup fingerprint`/`timezone`,
+`pkg` install/update/remove/orphan cleanup, `setup fan`/`fingerprint`/`timezone`,
 `system` keyrings/lock pam/set/update/updt, and `vm`. They elevate internally
 (sudo, `sudo-keep`, or `pkexec` in `dhms-vm`); do not prefix with `sudo`, and
 keep VM compose files in root-owned `/var/lib/dhms/vm`.

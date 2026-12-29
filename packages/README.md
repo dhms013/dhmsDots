@@ -11,6 +11,7 @@ Bootstrap payload for a fresh Arch box. `../install.sh` refuses non-Arch systems
 | [pacman/](pacman/README.md) | Source for `/etc/pacman.conf` |
 | [browser/](browser/README.md) | Chromium flags template, unpacked extensions, native messaging hosts |
 | [sddm/](sddm/README.md) | SDDM login theme source |
+| `fan/` | ThinkPad fan service source; not part of the bootstrap, install with `dhms setup fan` |
 | [zen/](zen/README.md) | Zen browser AutoConfig loader source |
 | [migrations/](migrations/README.md) | Timestamped one-shot live-system scripts |
 
