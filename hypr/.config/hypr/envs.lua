@@ -6,16 +6,19 @@
 
 local paths = require("paths")
 
-local function require_file_if_exists(path, module)
+local function exists(path)
 	local file = io.open(path, "r")
 	if file then
 		file:close()
-		require(module)
 	end
+	return file ~= nil
 end
 
 -- GUM environment variables for styling purposes.
-require_file_if_exists(paths.confPath .. "themes.current.theme.gum_env")
+-- hyprland.lua puts the current theme's directory on package.path.
+if exists(paths.confPath .. "/themes/current/theme/gum_env.lua") then
+	require("gum_env")
+end
 
 hl.env("GDK_SCALE", "1")
 hl.env("XCURSOR_SIZE", "24")
@@ -28,12 +31,15 @@ hl.env("OZONE_PLATFORM", "wayland")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
--- NVIDIA
-hl.env("LIBVA_DRIVER_NAME", "nvidia")
-hl.env("GBM_BACKEND", "nvidia-drm")
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-hl.env("NVD_BACKEND", "direct")
-hl.env("WLR_NO_HARDWARE_CURSORS", "1")
+-- NVIDIA, only where its driver is loaded: on AMD or Intel graphics these
+-- point video decoding and OpenGL at a driver that is not there.
+if exists("/sys/module/nvidia_drm") then
+	hl.env("LIBVA_DRIVER_NAME", "nvidia")
+	hl.env("GBM_BACKEND", "nvidia-drm")
+	hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+	hl.env("NVD_BACKEND", "direct")
+	hl.env("WLR_NO_HARDWARE_CURSORS", "1")
+end
 
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")

@@ -283,7 +283,7 @@ hl.bind("SUPER + F3", hl.dsp.exec_cmd(volumeUp), { locked = true, repeating = tr
 hl.bind("SUPER + F4", hl.dsp.exec_cmd(muteInput), { locked = true, repeating = true, description = "Mute microphone" })
 
 -- brightness controls (F5-F6)
-hl.bind("SUPER + F5", hl.dsp.exec_cmd(brightDown), { locked = true, repeating = true, description = "Brightness up" })
+hl.bind("SUPER + F5", hl.dsp.exec_cmd(brightDown), { locked = true, repeating = true, description = "Brightness down" })
 hl.bind("SUPER + F6", hl.dsp.exec_cmd(brightUp), { locked = true, repeating = true, description = "Brightness up" })
 
 ---

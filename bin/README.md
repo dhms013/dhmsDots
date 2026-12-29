@@ -27,7 +27,7 @@ dhms commands [--all|--json|--markdown|--check]
 ```
 
 `--json` fields: `route`, `binary`, `group`, `name`, `summary`, `args`, `examples`,
-`aliases`, `requires_sudo`, `hidden`, all routes. `--check` reports 121 commands.
+`aliases`, `requires_sudo`, `hidden`, all routes. `--check` reports 136 commands.
 
 ### Groups
 
@@ -43,7 +43,7 @@ Groups come from script metadata, including hidden scripts. A script without a
 | `notification`, `osd`, `pkg`, `pkgadd`, `pkgdrop`, `plugin` | `notification send`, `osd`, `pkg install`, `pkg aur install`, `pkg update`, `pkgadd`, `pkgdrop`, `plugin add` |
 | `powerprofiles`, `reminder`, `restart`, `screenrecord`, `screenshot`, `setup` | `powerprofiles set`, hidden `reminder`, `restart quickshell`, `screenrecord`, `screenshot`, `setup dns` |
 | `shell`, `show`, `sudo`, `suspend`, `system`, `terminal` | `shell` IPC, hidden `show logo`, hidden `sudo keep`, `suspend`, `system update`, `terminal open` |
-| `theme`, `toggle`, `vm`, `weather` | `theme set`, `theme switcher`, `toggle bar`, `vm` (sudo), `weather location` |
+| `test`, `theme`, `toggle`, `vm`, `weather` | `test`, `theme set`, `theme switcher`, `toggle bar`, `vm` (sudo), `weather location` |
 
 ### Header metadata
 
@@ -76,7 +76,7 @@ nightlight; screenshots, recording, clipboard, browser; network, VM, setup,
 terminals, notifications, OSD.
 
 `requires-sudo=true` marks `fan`, `migrate run`, `network tailscale`/`wifi`,
-`pkg` install/update/remove/orphan cleanup, `setup fingerprint`/`timezone`,
+`pkg` install/update/remove/orphan cleanup, `setup fan`/`fingerprint`/`timezone`,
 `system` keyrings/lock pam/set/update/updt, and `vm`. They elevate internally
 (sudo, `sudo-keep`, or `pkexec` in `dhms-vm`); do not prefix with `sudo`, and
 keep VM compose files in root-owned `/var/lib/dhms/vm`.
@@ -93,7 +93,7 @@ Scripts drive the [Hyprland config](../hypr/.config/hypr/),
 for branches; migrations live in [packages/migrations](../packages/migrations/).
 
 Bash only; keep `set -euo pipefail` where established and match each file's style.
-Verify with `shellcheck` and `bash -n`; SC2155 stays disabled in `.shellcheckrc`.
+Verify with `dhms test` (see [tests](../tests/README.md)); SC2155 stays disabled in `.shellcheckrc`.
 Comment only when intent is not obvious — the `dhms:*` header is required metadata.
 Backups use `.bak.$(date +%Y%m%d-%H%M%S)`, never `.bak`. Failure paths must be
 non-destructive: update stashes survive conflicts, plugin removals keep backups,

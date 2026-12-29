@@ -11,6 +11,7 @@ mkdir -p "$STATE_DIR"
 # stop the later ones; it gets no marker, so the next run retries it. To give up
 # on one, create an empty file with its name in $STATE_DIR/skipped.
 failed=()
+ran=false
 
 # Run any pending migrations
 for file in ~/.dhmsDots/packages/migrations/*.sh; do
@@ -19,6 +20,7 @@ for file in ~/.dhmsDots/packages/migrations/*.sh; do
   if [[ ! -f "$STATE_DIR/$filename" && ! -f "$STATE_DIR/skipped/$filename" ]]; then
     echo -e "\033[38;2;0;204;119m\nRunning migration (${filename%.sh})\033[0m"
 
+    ran=true
     if bash "$file"; then
       touch "$STATE_DIR/$filename"
     else
@@ -26,10 +28,12 @@ for file in ~/.dhmsDots/packages/migrations/*.sh; do
       failed+=("${filename%.sh}")
     fi
   fi
-  sudo updatedb
 done
+
+[[ $ran == true ]] && sudo updatedb
 
 if ((${#failed[@]} > 0)); then
   gum log --level error "Failed migrations: ${failed[*]}"
   exit 1
 fi
+exit 0

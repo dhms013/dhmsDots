@@ -7,7 +7,9 @@
 
 set -uo pipefail
 
-tunings_dir="$OMARCHY_PATH/default/audio/tunings"
+# No tuning ships with the repo yet, so `match` finds nothing until one is added.
+defaults_dir="${DHMSDOTS_PATH:-$HOME/.dhmsDots}/default"
+tunings_dir="$defaults_dir/audio/tunings"
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # The tuning is hosted by its own PipeWire client, under its own config name, so
@@ -18,11 +20,11 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 # make this service host unrelated user filters too.
 host_config_name=dhms-speaker-tuning.conf
 host_config="$config_home/pipewire/$host_config_name"
-host_source="$OMARCHY_PATH/default/audio/filter-chain-host.conf"
+host_source="$defaults_dir/audio/filter-chain-host.conf"
 fragment="$config_home/pipewire/$host_config_name.d/90-tuning.conf"
 unit_name=dhms-speaker-tuning.service
 unit="$config_home/systemd/user/$unit_name"
-unit_source="$OMARCHY_PATH/default/systemd/user/$unit_name"
+unit_source="$defaults_dir/systemd/user/$unit_name"
 
 # Earlier revisions loaded the tuning into the daemon, as a WirePlumber smart
 # filter, or into the shared filter-chain.conf.d namespace. Remove all three so
@@ -59,7 +61,7 @@ sku_matches() {
 dmi_matches() {
   local want
   for want in "$@"; do
-    dhms-hw-match "$want" 2>/dev/null && return 0
+    grep -qisF -- "$want" /sys/class/dmi/id/{product_name,product_family,product_version,board_name} && return 0
   done
   return 1
 }
@@ -74,7 +76,7 @@ tuning_match() {
     [[ -r $dir/tuning.conf ]] || continue
 
     unset match_dmi match_sku match_command sink_pattern
-    # shellcheck disable=SC1090
+    # shellcheck source=/dev/null
     source "$dir/tuning.conf"
 
     # Deliberately does not look at the live audio graph. The install hooks run in
@@ -111,7 +113,7 @@ tuned_hardware_sink() {
   local dir found
   dir="$(tuning_match)" || return 1
   unset sink_pattern
-  # shellcheck disable=SC1090
+  # shellcheck source=/dev/null
   source "$dir/tuning.conf"
   [[ -n ${sink_pattern:-} ]] || return 1
   found="$(sink_matching "$sink_pattern")"
@@ -161,7 +163,7 @@ easyeffects_running() {
 drop_stale_daemon_config() {
   [[ -e $stale_daemon || -e $stale_wireplumber ]] || return 0
   rm -f "$stale_daemon" "$stale_wireplumber"
-  dhms-restart-audio >/dev/null 2>&1
+  systemctl --user restart pipewire pipewire-pulse wireplumber >/dev/null 2>&1
   local _
   for _ in {1..40}; do
     pactl info >/dev/null 2>&1 && break
@@ -203,7 +205,7 @@ case "$action" in
     echo "Default sink: $(pactl get-default-sink 2>/dev/null)"
     if dir="$(tuning_match)"; then
       unset description
-      # shellcheck disable=SC1090
+      # shellcheck source=/dev/null
       source "$dir/tuning.conf"
       echo "Matches:      ${description:-?} ($(basename "$dir"))"
     else
@@ -252,7 +254,7 @@ case "$action" in
     }
 
     unset description sink_pattern
-    # shellcheck disable=SC1090
+    # shellcheck source=/dev/null
     source "$selected/tuning.conf"
 
     # At first-run the session is up but the sink can still be settling.

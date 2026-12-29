@@ -18,14 +18,14 @@ config/fcitx5/profile  -> ~/.config/fcitx5/profile
 config/fcitx5/conf/    -> ~/.config/fcitx5/conf/
 ```
 
-The copy comes from [`dotfiles.sh`](../../packages/scripts/dotfiles.sh); migration [`1791654517.sh`](../../packages/migrations/1791654517.sh) installs the same tree with a timestamped backup of any existing `~/.config/fcitx5`.
+The copy comes from [`dotfiles.sh`](../../packages/scripts/dotfiles.sh).
 
 ## Integration
 
 - [`autostart.lua`](../../hypr/.config/hypr/autostart.lua) launches `uwsm-app -- fcitx5 -d` once per Hyprland start.
 - [`environment.d/envvars.conf`](../environment.d/README.md) sets `GTK_IM_MODULE`, `QT_IM_MODULE`, and `XMODIFIERS` so apps talk to fcitx.
 - The shell's keyboard-layout bar widget reads Hyprland's layout but accounts for the virtual keyboard fcitx5 binds; see the [shell README](../../shell/.config/shell/README.md).
-- The migration installs `fcitx5`, `fcitx5-mozc`, `fcitx5-qt`, `fcitx5-gtk`, and `noto-fonts-cjk` from [`pkgList`](../../packages/pkgList).
+- `fcitx5`, `fcitx5-mozc`, `fcitx5-qt`, `fcitx5-gtk`, and `noto-fonts-cjk` are installed from [`pkgList`](../../packages/pkgList).
 
 ## Generated state
 

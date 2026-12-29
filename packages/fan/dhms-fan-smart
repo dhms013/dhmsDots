@@ -1,0 +1,127 @@
+#!/bin/bash
+
+# Extends the ThinkPad EC's `auto` fan level: a sustained high temperature
+# switches the fan to `disengaged` (full speed), then back to `auto` once cool.
+# Runs as root from dhms-fan-smart.service; install with `dhms setup fan`.
+#
+# It only acts on `auto`. Any level set by hand is left alone until the fan is
+# back on `auto`. Decisions use a 30 s average, because the raw temperature
+# jumps by 7-9°C within seconds under bursty load.
+
+INTERVAL=2       # seconds between readings
+SAMPLES=15       # readings averaged (15 × 2 s = 30 s)
+ENGAGE=88        # average °C that starts full speed
+CRITICAL=95      # average °C that skips the minimum hold
+RELEASE=75       # average °C to stay below before returning to auto
+RELEASE_FOR=60   # seconds to stay below RELEASE
+HOLD=120         # minimum seconds between switches
+
+FAN=/proc/acpi/ibm/fan
+# Exists while this service owns full speed, so --release can undo it.
+MARKER=/run/dhms-fan-smart/engaged
+
+fan_level() {
+  awk '$1 == "level:" { print $2 }' "$FAN"
+}
+
+fan_set() {
+  echo "level $1" >"$FAN"
+}
+
+# Print the hwmon file of the CPU sensor from thinkpad_acpi.
+find_sensor() {
+  local dir
+  for dir in /sys/class/hwmon/hwmon*; do
+    [[ $(<"$dir/name") == thinkpad ]] || continue
+    echo "$dir/temp1_input"
+    return 0
+  done
+  return 1
+}
+
+# Give the fan back to the EC, unless the user has changed the level since.
+release() {
+  [[ -e $MARKER ]] || return 0
+  if [[ $(fan_level) == disengaged ]]; then
+    fan_set auto || return 1
+  fi
+  rm -f "$MARKER"
+}
+
+temps=()
+switched=-$HOLD  # time of the last switch; allows one right after start
+cool_since=""
+last=""
+
+# step <now> <°C>: record one reading and switch the fan if needed.
+step() {
+  local now=$1 temp=$2 sum=0 avg t
+
+  # Readings from before a suspend say nothing about the current temperature.
+  if [[ -n $last ]] && (( now - last > INTERVAL * 5 )); then
+    temps=()
+    cool_since=""
+  fi
+  last=$now
+
+  temps+=("$temp")
+  (( ${#temps[@]} > SAMPLES )) && temps=("${temps[@]:1}")
+  (( ${#temps[@]} == SAMPLES )) || return 0
+  for t in "${temps[@]}"; do (( sum += t )); done
+  avg=$(( sum / SAMPLES ))
+
+  if [[ -e $MARKER ]]; then
+    if [[ $(fan_level) != disengaged ]]; then
+      echo "fan level changed by hand, standing down"
+      rm -f "$MARKER"
+      switched=$now
+      cool_since=""
+      return 0
+    fi
+    if (( avg >= RELEASE )); then
+      cool_since=""
+      return 0
+    fi
+    cool_since=${cool_since:-$now}
+    if (( now - cool_since >= RELEASE_FOR && now - switched >= HOLD )); then
+      release || return 1
+      echo "average ${avg}°C: back to auto"
+      switched=$now
+      cool_since=""
+    fi
+  elif (( avg >= CRITICAL || (avg >= ENGAGE && now - switched >= HOLD) )); then
+    [[ $(fan_level) == auto ]] || return 0
+    # Marker first: a crash between the two lines must not leave an unowned
+    # disengaged fan behind.
+    : >"$MARKER" || return 1
+    fan_set disengaged || return 1
+    echo "average ${avg}°C: full speed"
+    switched=$now
+  fi
+}
+
+main() {
+  local sensor raw uptime
+  sensor=$(find_sensor) || { echo "no thinkpad temperature sensor" >&2; exit 1; }
+
+  while true; do
+    # On any failure exit: systemd runs --release, then restarts the service.
+    raw=$(<"$sensor")
+    if [[ ! $raw =~ ^[1-9][0-9]*$ ]]; then
+      echo "cannot read $sensor" >&2
+      exit 1
+    fi
+    # Uptime, unlike the clock, never jumps, and it includes time suspended.
+    read -r uptime _ </proc/uptime
+    step "${uptime%.*}" $(( raw / 1000 )) || { echo "cannot set the fan" >&2; exit 1; }
+    sleep "$INTERVAL"
+  done
+}
+
+# Sourcing the file only defines the functions, which is how it is tested.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  case "${1:-}" in
+  --release) release ;;
+  *) main ;;
+  esac
+fi

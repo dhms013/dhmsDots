@@ -6,8 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-edited.sh\"",
-            "timeout": 60
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/test-edited.sh\"",
+            "timeout": 300
           }
         ]
       }

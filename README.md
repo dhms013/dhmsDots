@@ -32,7 +32,7 @@ Based on [Omarchy](https://omarchy.org/), my first linux setup, although it has 
 - Stows my dotfiles safely
 - Restores my preferred defaults for Hyprland usage
 - This repo is aiming to be a keyboard-driven Hyprland setup.
-- `$mainMod` is usually the Windows key, but I swap it with `ALT`. Check the config in [input.conf](./hypr/.config/hypr/input.conf)
+- `$mainMod` is usually the Windows key, but I swap it with `ALT`. Check the config in [input.lua](./hypr/.config/hypr/input.lua)
 - Contains a few themes from the [Omarchy community](https://learn.omacom.io/2/the-omarchy-manual/90/extra-themes) — easily install or update themes using `theme-install`
 
 > ⚠️ **IMPORTANT KEYBINDS**

@@ -36,6 +36,8 @@ stow configs into `~/.config`. Match existing shell/QML style; keep diffs minima
 - One-shot per machine: `packages/migrations/<unix-ts>.sh`. Scaffold with `migrate-add`.
   `migrate-run` (run by `dhms update`) executes pending ones; done-state in
   `~/.local/state/dhms/migrations` (+ `/skipped`).
+- End every `pkgadd` with `|| exit 1`, or a failed install still counts as done. A fresh install
+  also runs migrations, through `packages/scripts/migrations.sh`.
 - Usually omits a shebang, starts with `# shellcheck shell=bash`, exports
   `PATH="$HOME/.dhmsDots/bin:$PATH"`, and uses the timestamped `backup_if_exists` pattern.
 
@@ -67,14 +69,20 @@ stow configs into `~/.config`. Match existing shell/QML style; keep diffs minima
 - Shell: `#!/bin/bash` (not `env`), bash 5 `[[ ]]`/`(( ))`, 2-space indent, explanatory
   comments are the norm. Lint with `shellcheck` respecting `.shellcheckrc` (SC2155 disabled
   intentionally); sanity-check with `bash -n`.
-- No CI/test runner. Before reporting, run `bin/dhms-lint` (lints changed/untracked files:
-  `bash -n` + `shellcheck`, `luac -p`, Qt 6 `qmllint`, `jq`; exit 1 on failure). The Claude
-  Code hook (`.claude/settings.json`) and OpenCode plugin (`.opencode/plugins/dhms-lint.js`)
-  run it after each edit. Also verify via `dhms commands --check`, `dhms plugin validate`,
-  and a live-shell check for QML/monitor changes.
+- **Tests are mandatory.** After your last edit run `dhms test` (lint plus the tests matching the
+  changed files); before reporting work across several areas run `dhms test --all`. Claude Code
+  (`.claude/settings.json`) and OpenCode (`.opencode/plugins/dhms-test.js`) also run it after
+  each edit; every other agent must run it itself.
+- **Always report the test results**: passed, failed and skipped counts, the log path in
+  `/tmp/dhms/`, and for each failure the test name, what was expected and what happened. Failures
+  do not block finishing, but never leave them out.
+- Fix a bug by first writing a test that fails; add a test with each new command. Guide:
+  `tests/README.md`. `bin/dhms-lint` runs the linters alone. QML and monitor changes still need a
+  live-shell check.
 - Multiple machines: detect hardware at runtime, never by hostname or branch (`monitors.lua`
-  detects `eDP-1`; `dhms-fan` auto-detects ThinkPad EC vs hwmon PWM). Report which machine a
-  live check ran on; the others stay untested.
+  detects `eDP-1`; `dhms-fan` auto-detects ThinkPad EC vs hwmon PWM). Tests do the same
+  (`tests/lib/device.sh`) and skip what this device does not have, so report which device they ran
+  on; hardware it lacks stays untested.
 
 ## Skills
 - When you auto-generate or update a skill of your own and it relates to managing this repo or
@@ -88,4 +96,5 @@ stow configs into `~/.config`. Match existing shell/QML style; keep diffs minima
 
 ## Deeper references
 - `.agents/skills/dhms-dotfiles/SKILL.md` (per-directory guides for this repo)
+- `tests/README.md` (running and writing tests)
 - `shell/.config/shell/README.md`, `shell/.config/shell/plugins/README.md`

@@ -113,7 +113,7 @@ fi
 # Name the physical disk under test, walking dm-crypt/LVM layers and the
 # partition table up to the whole device that carries the hardware model.
 disk=$dev
-while slave=$(ls "/sys/class/block/$disk/slaves" 2>/dev/null | head -1); [[ -n $slave ]]; do
+while slave=$(find "/sys/class/block/$disk/slaves/" -mindepth 1 -printf '%f\n' 2>/dev/null | sort | head -1); [[ -n $slave ]]; do
   disk=$slave
 done
 if [[ -f /sys/class/block/$disk/partition ]]; then

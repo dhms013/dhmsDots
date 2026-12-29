@@ -1,0 +1,47 @@
+#!/bin/bash
+
+# dhms:summary=Install the service that lets the ThinkPad auto fan mode reach full speed
+# dhms:group=setup
+# dhms:name=fan
+# dhms:args=[remove]
+# dhms:requires-sudo=true
+# dhms:examples=dhms setup fan | dhms setup fan remove
+
+# Rerun after editing packages/fan: the service runs as root, so it uses a
+# root-owned copy rather than the user-writable file in this repo.
+
+src="${DHMSDOTS_PATH:-$HOME/.dhmsDots}/packages/fan"
+script=/usr/local/lib/dhms/dhms-fan-smart
+unit=/etc/systemd/system/dhms-fan-smart.service
+
+case "${1:-}" in
+"") ;;
+remove)
+  sudo systemctl disable --now dhms-fan-smart.service
+  sudo rm -f "$script" "$unit" || exit 1
+  sudo systemctl daemon-reload
+  exit
+  ;;
+*)
+  echo "Usage: dhms setup fan [remove]" >&2
+  exit 1
+  ;;
+esac
+
+if [[ ! -e /proc/acpi/ibm/fan ]]; then
+  echo "setup-fan: this machine has no ThinkPad fan control" >&2
+  exit 1
+fi
+if [[ $(</sys/module/thinkpad_acpi/parameters/fan_control) != Y ]]; then
+  echo "setup-fan: put 'options thinkpad_acpi fan_control=1' in /etc/modprobe.d/thinkpad-fan.conf and reboot first" >&2
+  exit 1
+fi
+
+sudo install -D -o root -g root -m 755 "$src/dhms-fan-smart" "$script" || exit 1
+sudo install -D -o root -g root -m 644 "$src/dhms-fan-smart.service" "$unit" || exit 1
+sudo systemctl daemon-reload || exit 1
+sudo systemctl enable dhms-fan-smart.service || exit 1
+sudo systemctl restart dhms-fan-smart.service || exit 1
+
+sleep 1
+systemctl is-active dhms-fan-smart.service

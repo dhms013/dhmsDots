@@ -5,7 +5,7 @@
 
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dhmsDots}"
 
-BOOTSTRAP="base-devel git"
+BOOTSTRAP=(base-devel git)
 PACMAN="sudo pacman -S --needed --noconfirm"
 PARU="paru -S --needed --noconfirm"
 
@@ -21,7 +21,7 @@ setup_pacman() {
 
 install_bootstrap() {
   echo "==> Installing bootstrap packages"
-  $PACMAN $BOOTSTRAP
+  $PACMAN "${BOOTSTRAP[@]}"
 }
 
 install_paru() {
@@ -32,18 +32,18 @@ install_paru() {
 
   echo "==> Installing paru"
   [ -d /tmp/paru ] && rm -rf /tmp/paru
-  git clone https://aur.archlinux.org/paru.git /tmp/paru
+  git clone https://aur.archlinux.org/paru.git /tmp/paru || exit 1
   cd /tmp/paru || exit 1
 
-  makepkg -s --noconfirm
-  sudo pacman -U --noconfirm paru-*.pkg.tar.zst
+  makepkg -s --noconfirm || exit 1
+  sudo pacman -U --noconfirm paru-*.pkg.tar.zst || exit 1
 
   cd - >/dev/null || exit 1
   rm -rf /tmp/paru
 }
 
 install_packages() {
-  local all repo_pkgs=() aur_pkgs=() pkg
+  local all repo_pkgs=() aur_pkgs=() failed=() pkg
   all=$(grep -v '^\s*#' "$DOTFILES_DIR/packages/pkgList" | xargs)
 
   # Split the list by availability in a repo: pacman aborts the ENTIRE
@@ -74,11 +74,19 @@ install_packages() {
   for pkg in $all; do
     pacman -Qi "$pkg" >/dev/null 2>&1 && continue
     echo "==> Retrying missing package: $pkg"
-    $PARU "$pkg" || echo "==> Warning: failed to install $pkg, continuing..."
+    if ! $PARU "$pkg"; then
+      echo "==> Warning: failed to install $pkg, continuing..."
+      failed+=("$pkg")
+    fi
   done
+
+  if ((${#failed[@]})); then
+    echo "==> Packages that failed to install: ${failed[*]}"
+    return 1
+  fi
 }
 
-setup_pacman
-install_bootstrap
+setup_pacman || exit 1
+install_bootstrap || exit 1
 install_paru
 install_packages

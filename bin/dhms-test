@@ -1,0 +1,214 @@
+#!/bin/bash
+
+# dhms:summary=Run the repo tests that match your changes (or all of them) and log the results in /tmp/dhms
+# dhms:group=test
+# dhms:name=
+# dhms:args=[--all] [--list] [--no-live] [--verbose] [files or suites...]
+# dhms:examples=dhms test | dhms test --all | dhms test update migrations | dhms test bin/screenshot
+
+# With no arguments: lint the files git reports as changed, and run the suites
+# in tests/suites whose `test:covers` patterns match them. Read tests/README.md
+# before adding a test. Exits 0 when nothing failed, 1 on a failure, 2 on wrong
+# usage.
+
+repo=$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/.." && pwd) || exit 2
+export DHMSDOTS_PATH="$repo"
+suites_dir="$repo/tests/suites"
+LOG_DIR=/tmp/dhms
+LOG_KEEP=10
+TEST_TIMEOUT=120
+
+usage() {
+  cat <<'EOF'
+Usage: dhms test [options] [files or suites...]
+
+  (nothing)     lint and test the files git reports as changed
+  <file>        lint and test that file, e.g. bin/screenshot
+  <suite>       run one suite, e.g. update (see --list)
+  --all         lint every file and run every suite
+  --list        show the suites and what they cover
+  --no-live     skip the read-only checks of the running desktop
+  --verbose     print passed tests too (the log always has them)
+EOF
+}
+
+# Read `# test:<key>=` from a suite header.
+suite_meta() {
+  sed -n "s/^# test:$2=//p" "$suites_dir/$1.sh" | head -n 1
+}
+
+suite_names() {
+  local file
+  for file in "$suites_dir"/*.sh; do
+    file=${file##*/}
+    echo "${file%.sh}"
+  done
+}
+
+all=false live=true verbose=false
+files=() picked=()
+for arg in "$@"; do
+  case "$arg" in
+  --all) all=true ;;
+  --no-live) live=false ;;
+  --verbose | -v) verbose=true ;;
+  --list)
+    while read -r suite; do
+      printf '%-12s %s\n             covers: %s\n' "$suite" "$(suite_meta "$suite" summary)" "$(suite_meta "$suite" covers)"
+    done < <(suite_names)
+    exit 0
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  -*)
+    echo "dhms-test: unknown option $arg" >&2
+    usage >&2
+    exit 2
+    ;;
+  *)
+    if [[ $arg != */* && -f $suites_dir/$arg.sh ]]; then
+      picked+=("$arg")
+    else
+      path=$(realpath -ms -- "$arg")
+      # Agents and people may pass a path relative to the repo from elsewhere.
+      [[ -e $path ]] || path=$(realpath -ms -- "$repo/$arg")
+      if [[ ! -e $path || $path != "$repo"/* ]]; then
+        echo "dhms-test: no such suite or repo file: $arg" >&2
+        exit 2
+      fi
+      files+=("${path#"$repo/"}")
+    fi
+    ;;
+  esac
+done
+
+cd "$repo" || exit 2
+scope="the named files and suites"
+if [[ $all == true ]]; then
+  scope="everything"
+  mapfile -t files < <(git ls-files --cached --others --exclude-standard)
+  mapfile -t picked < <(suite_names)
+elif ((${#files[@]} + ${#picked[@]} == 0)); then
+  scope="changed files"
+  mapfile -t files < <({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
+  if ((${#files[@]} == 0)); then
+    echo "No changed files. Run everything with: dhms test --all"
+    exit 0
+  fi
+fi
+
+# --- pick the suites ------------------------------------------------------
+uncovered=()
+if [[ $all == false ]]; then
+  for file in "${files[@]}"; do
+    covered=false
+    while read -r suite; do
+      read -ra patterns < <(suite_meta "$suite" covers)
+      # The suite itself and the shared helpers.
+      patterns+=("tests/suites/$suite.sh" "tests/lib/*")
+      for pattern in "${patterns[@]}"; do
+        # shellcheck disable=SC2053 # the patterns are globs
+        [[ $file == $pattern ]] || continue
+        picked+=("$suite")
+        # `*` and the live checks run for many files, so they do not count as a
+        # test of this one's behaviour.
+        [[ $pattern == "*" || $suite == live ]] || covered=true
+        break
+      done
+    done < <(suite_names)
+    case "$file" in
+    bin/README.md | *.md) ;;
+    bin/* | hypr/* | packages/* | bash/* | shell/*) [[ $covered == true ]] || uncovered+=("$file") ;;
+    esac
+  done
+fi
+mapfile -t picked < <(((${#picked[@]} > 0)) && printf '%s\n' "${picked[@]}" | sort -u)
+
+# --- set up the log -------------------------------------------------------
+# /tmp is world-writable: refuse a directory someone else created.
+if ! (umask 077 && mkdir -p "$LOG_DIR") || [[ -L $LOG_DIR || ! -O $LOG_DIR ]]; then
+  LOG_DIR=$(mktemp -d /tmp/dhms-test.XXXXXX) || exit 2
+fi
+log="$LOG_DIR/dhms-test-$(date +%Y%m%d-%H%M%S)-$$.log"
+work=$(mktemp -d "$LOG_DIR/work.XXXXXX") || exit 2
+trap 'rm -rf -- "$work"' EXIT
+export DHMS_TEST_WORK="$work" DHMS_TEST_LIVE="$live" TEST_TIMEOUT
+
+# --- run ------------------------------------------------------------------
+{
+  for file in "${files[@]}"; do
+    case "$file" in
+    *.png | *.jpg | *.webp | *.gif | *.mp4 | *.svg | *.md) continue ;;
+    esac
+    [[ -f $file ]] && printf 'lint\0%s\0' "$file"
+  done
+  for suite in "${picked[@]}"; do
+    while read -r name; do
+      printf '%s\0%s\0' "$suite" "$name"
+    done < <(sed -nE 's/^(test_[A-Za-z0-9_]+)\(\) *\{.*/\1/p' "$suites_dir/$suite.sh")
+  done
+} >"$work/tasks"
+
+start=$SECONDS
+xargs -0 -r -n 2 -P "$(nproc)" bash "$repo/tests/lib/run-one.sh" <"$work/tasks"
+elapsed=$((SECONDS - start))
+
+# --- report ---------------------------------------------------------------
+# Each test left results/<suite>.<name> (status and reason) and .out (output).
+pass=0 fail=0 skip=0 missing=0
+passed_lines="" failed_lines="" skipped_lines=""
+while IFS= read -r -d '' suite && IFS= read -r -d '' name; do
+  key="$suite.${name//\//%}"
+  label="$suite: ${name#test_}"
+  status=missing reason=""
+  [[ -f $work/results/$key ]] && IFS=$'\t' read -r status reason <"$work/results/$key"
+  case "$status" in
+  pass)
+    pass=$((pass + 1))
+    passed_lines+="PASS  $label"$'\n'
+    ;;
+  skip)
+    skip=$((skip + 1))
+    skipped_lines+="SKIP  $label ($reason)"$'\n'
+    ;;
+  none) ;; # not a file any linter handles
+  *)
+    fail=$((fail + 1))
+    [[ $status == missing ]] && missing=$((missing + 1)) && reason="the test never reported a result"
+    failed_lines+="FAIL  $label${reason:+ ($reason)}"$'\n'
+    failed_lines+="$(sed 's/^/      /' "$work/results/$key.out" 2>/dev/null)"$'\n'
+    ;;
+  esac
+done <"$work/tasks"
+
+# shellcheck source=tests/lib/device.sh
+source "$repo/tests/lib/device.sh"
+report() {
+  echo "dhms test: $scope"
+  describe_device
+  echo "Commit: $(git rev-parse --short HEAD)"
+  echo "Suites: ${picked[*]:-none}"
+  echo
+  [[ $1 == full && -n $passed_lines ]] && printf '%s\n' "$passed_lines"
+  [[ -n $skipped_lines ]] && printf '%s\n' "$skipped_lines"
+  [[ -n $failed_lines ]] && printf '%s\n' "$failed_lines"
+  if ((${#uncovered[@]} > 0)); then
+    echo "No behaviour test covers these changed files:"
+    printf '      %s\n' "${uncovered[@]}"
+    echo
+  fi
+  echo "Results: $pass passed, $fail failed, $skip skipped (${elapsed}s)"
+}
+
+report full >"$log"
+if [[ $verbose == true ]]; then report full; else report short; fi
+echo "Log: $log"
+ln -sfn "$log" "$LOG_DIR/dhms-test-latest.log"
+
+# Timestamped names sort chronologically, so the oldest come first.
+old_logs=("$LOG_DIR"/dhms-test-[0-9]*.log)
+((${#old_logs[@]} > LOG_KEEP)) && rm -f -- "${old_logs[@]:0:${#old_logs[@]}-LOG_KEEP}"
+
+((fail == 0))

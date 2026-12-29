@@ -188,7 +188,10 @@ end
 
 local noop
 noop = setmetatable({}, {
-  __index = function()
+  -- No numbered items, or ipairs() over a stubbed list (such as
+  -- hl.get_monitors) would never end.
+  __index = function(_, key)
+    if type(key) == "number" then return nil end
     return noop
   end,
   __call = function()

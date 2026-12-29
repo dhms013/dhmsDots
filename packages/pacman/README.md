@@ -8,7 +8,7 @@ Source config for the system package manager, copied once per installer run by `
 
 ## Live config
 
-`../scripts/install.sh` backs up `/etc/pacman.conf` to `/etc/pacman.conf.bak.<timestamp>` (nearest second) and copies this file over it before installing anything. Later migrations edit that system file in place: `1789841225.sh` inserts `[omarchy]` before `[blackarch]`, `1789841818.sh` strips the per-repo `SigLevel` that broke `pacman -Sy`.
+`../scripts/install.sh` backs up `/etc/pacman.conf` to `/etc/pacman.conf.bak.<timestamp>` (nearest second) and copies this file over it before installing anything. `../../bin/keyrings` later strips a per-repo `SigLevel` from `[omarchy]`, which would break `pacman -Sy`.
 
 ## Integration
 

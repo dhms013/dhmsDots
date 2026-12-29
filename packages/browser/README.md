@@ -20,7 +20,7 @@ Sources used once at install time to wire Chromium-family browsers (Chromium, Ch
 
 ## Generated state
 
-Eleven per-profile `NativeMessagingHosts/*.json` files, six flag files, and `color.json` policies are generated. Migration `1788680385.sh` originally made policy dirs `a+rw`; rerun `browsers.sh` on old machines to tighten them.
+Eleven per-profile `NativeMessagingHosts/*.json` files, six flag files, and `color.json` policies are generated. Older installs may still have `a+rw` policy dirs; rerun `browsers.sh` on old machines to tighten them.
 
 ## Conventions
 

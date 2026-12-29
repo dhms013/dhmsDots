@@ -38,7 +38,7 @@ Unlike the stow targets, these destinations are **not backed up** by `dotfiles.s
 - `dotfiles.sh` stows the other packages first, then runs this copy, then sends reload signals to kitty and ghostty; see [`AGENTS.md`](../AGENTS.md).
 - [`defaults.sh`](../packages/scripts/defaults.sh) makes imv and mpv the MIME defaults; [`keybindings.lua`](../hypr/.config/hypr/keybindings.lua) opens yazi in a terminal.
 - [`autostart.lua`](../hypr/.config/hypr/autostart.lua) starts fcitx5; the shell's keyboard-layout widget also accounts for fcitx5's virtual keyboard.
-- [`services.sh`](../packages/scripts/services.sh) enables wireplumber; input-method provisioning also lives in migration [`1791654517.sh`](../packages/migrations/1791654517.sh).
+- [`services.sh`](../packages/scripts/services.sh) enables wireplumber.
 
 ## Generated state
 

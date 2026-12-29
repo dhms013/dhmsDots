@@ -10,7 +10,7 @@
 
 if ! systemctl is-enabled systemd-resolved >/dev/null 2>&1; then
   echo "==> Enabling systemd-resolved"
-  sudo systemctl enable --now systemd-resolved
+  sudo systemctl enable --now systemd-resolved || exit 1
 fi
 
 echo "==> Symlinking resolved stub-resolv to /etc/resolv.conf"

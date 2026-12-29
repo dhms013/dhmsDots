@@ -42,6 +42,7 @@ changed_files() {
 # migrations that only carry a `# shellcheck shell=bash` directive.
 is_shell() {
   local file="$1"
+  [[ $file != *.md ]] || return 1
   [[ $file == *.sh ]] && return 0
   [[ $file == bash/.config/bash/* ]] && return 0
   head -n 5 -- "$file" | grep -qE '^#!.*\b(ba)?sh\b|^# shellcheck shell=(ba)?sh'
@@ -57,8 +58,8 @@ lint_shell() {
     skip "$file" "shellcheck not installed"
     return
   fi
-  # SC2155 (declare and assign separately) is disabled repo-wide on purpose.
-  if out=$(shellcheck -x -s bash -e SC2155 -- "$file" 2>&1); then
+  # .shellcheckrc holds the repo-wide exceptions.
+  if out=$(shellcheck -x -s bash -- "$file" 2>&1); then
     pass "$file" "bash -n, shellcheck"
   else
     fail "$file" "shellcheck" "$out"
