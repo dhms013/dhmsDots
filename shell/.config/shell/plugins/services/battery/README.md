@@ -7,7 +7,7 @@ Low-key UPower watcher (`dhms.battery`, kind `service`) that warns once per disc
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.battery`, kinds `["service"]`, entry `Service.qml` |
-| `Service.qml` | reads `UPower.displayDevice`, checks every 30s, sends one low-battery warning, applies profiles when `UPower.onBattery` changes |
+| `Service.qml` | reads `UPower.displayDevice`, checks every 30s, sends one low-battery warning, applies profiles when `UPower.onBattery` changes, exposes `batteryColor` to the power panel |
 | `BatteryModel.js` | pure percentage, discharging state, and one-shot low-battery decision helpers |
 
 ## Live config
@@ -16,7 +16,7 @@ Stowed to `~/.config/shell/plugins/services/battery/`. First-party services load
 
 ## Integration
 
-Uses `Quickshell.Services.UPower`; `dhms-battery-low <level>` sends the notification and `dhms-powerprofiles-set <battery|ac>` applies the configured profile (queued if the previous call is still running). `PersistentProperties { reloadableId: "dhms-battery" }` preserves `notifiedLowBattery` across in-process QML reloads.
+Uses `Quickshell.Services.UPower`; `dhms-battery-low <level>` sends the notification and `dhms-powerprofiles-set <battery|ac>` applies the profile saved for that power source (queued if the previous call is still running). `PersistentProperties { reloadableId: "dhms-battery" }` preserves `notifiedLowBattery` across in-process QML reloads.
 
 ## Generated state
 

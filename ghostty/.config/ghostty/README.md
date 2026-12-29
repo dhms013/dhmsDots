@@ -18,12 +18,12 @@ running instances after stowing.
 `font-size` and signals `SIGUSR2`. [`dhms-theme-live`](../../../bin/dhms-theme-live)
 reads the generated include; [`windows.lua`](../../../hypr/.config/hypr/windows.lua)
 tags Ghostty as a terminal. [`dhms-terminal-open`](../../../bin/dhms-terminal-open)
-defaults to foot.
+always opens foot.
 
 ## Generated state
 
 The include is rendered by `theme-template` from `themeLists/<name>/ghostty.conf`
-and [`themed/ghostty.conf.tpl`](../../../themes/.config/themes/themed/ghostty.conf.tpl).
+or [`themed/ghostty.conf.tpl`](../../../themes/.config/themes/themed/ghostty.conf.tpl).
 Edit sources, never generated output.
 
 ## Conventions

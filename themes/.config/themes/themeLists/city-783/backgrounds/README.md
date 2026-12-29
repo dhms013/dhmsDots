@@ -13,7 +13,7 @@ lock screen); the picker lists this dir plus `~/Pictures/backgrounds`. Rotation
 follows picker or theme changes, not a timer.
 
 ## Integration
-`current/background` feeds the shell; previews fall back to the first wallpaper.
+`current/background` feeds the shell; previews use the parent `preview.png`.
 
 ## Generated state
 This dir is source; `current/` copies, `current/background`, and cached previews

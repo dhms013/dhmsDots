@@ -18,6 +18,7 @@ BarWidget {
   readonly property string artist: activePlayer ? (activePlayer.trackArtist || "") : ""
 
   property bool popupOpen: false
+  readonly property bool tooltipHovered: visible && hover.containsMouse
 
   function close() { popupOpen = false }
   property real maxLabelWidth: 180
@@ -82,6 +83,7 @@ BarWidget {
   }
 
   MouseArea {
+    id: hover
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: root.activePlayer ? Qt.PointingHandCursor : Qt.ArrowCursor

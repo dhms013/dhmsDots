@@ -121,7 +121,9 @@ Item {
             // checkmark on the profile that was active when the shell started.
             "volatile": true,
             "actionFor": function(value) {
-                return "powerprofilesctl set " + Util.shellQuote(value);
+                // Also remembers the choice for the current power source, so the
+                // next AC/battery change does not undo it.
+                return "dhms-powerprofiles-set autodetect " + Util.shellQuote(value);
             }
         },
         "fan": {

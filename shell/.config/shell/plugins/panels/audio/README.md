@@ -7,20 +7,20 @@ Volume, source/sink, and per-app mixer bar widget (`dhms.audio`, category Audio)
 | File | Role |
 |---|---|
 | `manifest.json` | id `dhms.audio`, kinds `["bar-widget"]`, entry `barWidget: Panel.qml`, category Audio |
-| `Panel.qml` | output/input sliders, mute actions, sink/source pickers, playback streams, MPRIS matching, media-service controls |
+| `Panel.qml` | output/input sliders, mute actions, sink/source pickers, playback streams, MPRIS matching, active-player highlight |
 | `Model.js` | pure stream classification, sink availability parsing, device/stream labels, headphone glyphs, MPRIS label matching |
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/panels/audio/`. First-party plugins are enabled unless `dhms.audio` is in `disabledPlugins[]`; place it in `bar.layout.<section>` of `~/.config/shell/shell.json` to show the bar chip. No dedicated settings form.
+Stowed to `~/.config/shell/plugins/panels/audio/`. First-party plugins are enabled unless `dhms.audio` is in `disabledPlugins[]`; place it in `bar.layout.<section>` of `~/.config/shell/shell.json` to show the bar chip. No dedicated settings form. Left-click opens the panel, right-click mutes or unmutes output and input together, and the wheel changes the output volume by 5%.
 
 ## Integration
 
-Reads Pipewire nodes via `Quickshell.Services.Pipewire` and players via `Quickshell.Services.Mpris`; `dhms-audio-sink-availability` and `dhms-audio-output-sink` supply hardware presence/default-sink data, and `dhms-audio-*` helpers perform volume changes and OSD. The bar forwards toggle/forwarded IPC to `dhms-shell shell toggle dhms.audio`; `dhms.media` supplies the media-service state when present.
+Reads Pipewire nodes via `Quickshell.Services.Pipewire` and players via `Quickshell.Services.Mpris`; `dhms-audio-sink-availability` and `dhms-audio-output-sink` supply hardware presence and the physical sink behind a DSP sink. Volume and mute are set on the Pipewire nodes directly; `dhms-audio-output-set-default` and `dhms-audio-input-set-default` change the default device. The wheel shows its OSD with `shell.summon("dhms.osd", ...)`. `SUPER+CTRL+A` runs `dhms-shell shell toggle dhms.audio`; `dhms.media` supplies the active player when present.
 
 ## Generated state
 
-None in this directory. Sink/source availability and player lists are polled in memory; OSD state belongs to `dhms.osd`.
+None in this directory. Sink availability is polled every 5s while the panel is open; device and player lists live in memory; OSD state belongs to `dhms.osd`.
 
 ## Conventions
 

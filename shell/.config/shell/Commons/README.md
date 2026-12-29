@@ -8,9 +8,9 @@ Shared QML singletons imported as `qs.Commons` by the shell host and every plugi
 |---|---|
 | `qmldir` | declares module `qs.Commons` with singletons `Border`, `Colors`, `Style`, `Util` |
 | `Colors.qml` | palette from `theme/colors.toml` plus per-surface roles from `theme/shell.toml`; watched user override at `~/.config/dhms/shell.toml` |
-| `Style.qml` | corner rounding and gaps mirrored from Hyprland, state tokens, spacing/font scale, bar dimensions |
+| `Style.qml` | corner rounding, half the outer gap, and reduced motion read from Hyprland, state tokens, spacing/font scale, bar dimensions |
 | `Border.qml` | border-spec factory (`flat`, `none`, `surfaceSpec`) used by `qs.Ui` surfaces |
-| `BorderGeometry.js` | `.pragma library` helpers for width specs, alpha, and color normalization behind `Border` |
+| `BorderGeometry.js` | `.pragma library` helpers for width specs, alpha, color normalization, gradients, and border paths behind `Border` and `qs.Ui.BorderOverlay` |
 | `Util.qml` | stateless helpers: `shellQuote`, `fileUrl`, `decodeBase64`, wheel steps, module JSON parsing, layout normalization |
 
 ## Live config
@@ -19,11 +19,11 @@ Stowed to `~/.config/shell/Commons/`; imported by module name, never edited for 
 
 ## Integration
 
-`shell.qml` implements the `shell applyTheme` IPC by calling `Colors.loadColors`, `Colors.loadShell`, and `Style.scheduleRefresh()`. Bars, panels, overlays, and menus bind directly to these singletons so a theme swap repaints them without a restart. `Style` re-reads `hyprctl getoption decoration:rounding` and `general:gaps_out` at startup and after theme application.
+`shell.qml` implements the `shell applyTheme` IPC by calling `Colors.loadColors`, `Colors.loadShell`, and `Style.scheduleRefresh()`. Bars, panels, overlays, and menus bind directly to these singletons so a theme swap repaints them without a restart. `shell previewTheme` and `shell clearThemePreview` do the same for a temporary preview. `Style` re-reads `hyprctl getoption decoration:rounding`, `general:gaps_out`, and `animations:enabled` at startup, after theme application, and when Hyprland reloads its config.
 
 ## Generated state
 
-None. Reloads are driven by watched files or theme IPC.
+None. Reloads are driven by watched files, Hyprland events, or theme IPC. The theme's own `colors.toml` and `shell.toml` are read once at startup, not watched.
 
 ## Conventions
 

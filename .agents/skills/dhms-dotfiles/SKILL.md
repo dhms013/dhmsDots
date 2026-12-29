@@ -1,6 +1,6 @@
 ---
 name: dhms-dotfiles
-description: Maintain and verify dhmsDots on Arch Linux. Use for Hyprland Lua, Quickshell plugins, bar CPU use, theme rendering and previews, package sources and updates, terminal copy/scroll/key problems, dhms commands, root services, ThinkPad fan and heat, and bootstrap migrations.
+description: Maintain and verify dhmsDots on Arch Linux. Use for Hyprland Lua, Quickshell plugins, bar CPU use, theme rendering and previews, package sources and updates, terminal copy/scroll/key problems, dhms commands, root services, ThinkPad fan and heat, the installer and migrations, tests, agent edit hooks, and READMEs.
 ---
 
 # Maintain dhmsDots
@@ -49,19 +49,44 @@ command written in Python (such as `powerprofilesctl`) fails on a missing
 module, retry with `PATH=/usr/bin:$PATH`: an agent's own virtualenv can hide the
 system packages.
 
-## `packages/`: bootstrap and migrations
+- Reject unknown arguments before doing any work, so a typo cannot start the
+  default action.
+- A command that deletes data names in its prompt what goes and what stays. Stop
+  before deleting if an earlier step was refused or failed, and unlink a symlink
+  instead of following it. Test accept, cancel, refused and linked.
+- A script that switches branches keeps running the version it started with, but
+  the commands it calls come from whatever is checked out at that moment.
+- Avoid `ls` in files an interactive shell sources: it is an alias here.
 
-Run `bin/dhms-test installer migrations`: it runs the real `install.sh` and
-every migration in a sandbox. Never run them directly to test; the installer can change
-packages and stowed configs and reboot the host.
+## `packages/`: installer and migrations
+
+[migrations.md](references/migrations.md). Never run `install.sh` or `migrate-run`
+to test: they change packages and configs, and the installer reboots the host.
+
+## `tests/`, `.claude/`, `.opencode/`
+
+How to run and write tests: `tests/README.md`. Show that a new test fails on the
+old code before trusting it. Detect hardware, never the branch or host name.
+
+For the hooks that test each edit: [edit-hooks.md](references/edit-hooks.md).
+
+## READMEs
+
+When a change alters what a folder's README describes, correct it in the same
+task. Check claims by reading the code: file lists against `git ls-files`, ids,
+defaults, key binds, and which script calls what. Describe the current state
+only, and leave READMEs by theme or plugin authors alone.
 
 ## Before reporting
 
-Run `bin/dhms-test` (no arguments: changed files; `--all`: everything). It
+After a code change, run `bin/dhms-test` (no arguments: changed files; `--all`: everything). It
 lints, then runs the matching suites in a sandbox, plus read-only checks of the
 running desktop. The Claude Code hook and the OpenCode plugin run it after each
 edit; other agents run it by hand. Always report passed, failed and skipped
-counts, the log path and the details of each failure. How to read results and
-write tests: `tests/README.md`.
+counts, the log path and the details of each failure. When only Markdown or plain comments changed,
+run no tests.
+
+If the task taught something reusable, add it to this skill now, as the Skills
+section of `AGENTS.md` says.
 
 Report the checks that passed and the desktop behavior you observed.

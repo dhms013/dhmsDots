@@ -16,11 +16,11 @@ Sources used once at install time to wire Chromium-family browsers (Chromium, Ch
 
 ## Integration
 
-`browsers.sh` calls `../../bin/theme-browser` at the end; `theme-set` and `dhms-theme-live` call it again on theme changes. Extension manifest `key` values pin the ids used in host `allowed_origins`. Requires the user in `wheel` and the repo to stay at `~/.dhmsDots`.
+`browsers.sh` calls `../../bin/theme-browser` at the end; `theme-set` calls it again on theme changes. `dhms-theme-live` writes Helium's `color.json` itself during a preview. Extension manifest `key` values pin the ids used in host `allowed_origins`. Requires the user in `wheel` and the repo to stay at `~/.dhmsDots`.
 
 ## Generated state
 
-Eleven per-profile `NativeMessagingHosts/*.json` files, six flag files, and `color.json` policies are generated. Older installs may still have `a+rw` policy dirs; rerun `browsers.sh` on old machines to tighten them.
+Two `NativeMessagingHosts/*.json` files in each of eleven profile roots, six flag files, and `color.json` policies are generated. Older installs may still have `a+rw` policy dirs; rerun `browsers.sh` on old machines to tighten them.
 
 ## Conventions
 

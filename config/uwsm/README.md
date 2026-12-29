@@ -20,7 +20,7 @@ Both are copied by [`dotfiles.sh`](../../packages/scripts/dotfiles.sh), without 
 
 ## Integration
 
-- [`autostart.lua`](../../hypr/.config/hypr/autostart.lua) wraps hypridle, quickshell, and fcitx5 in `uwsm-app --`; [`keybindings.lua`](../../hypr/.config/hypr/keybindings.lua) does the same for GUI apps.
+- [`autostart.lua`](../../hypr/.config/hypr/autostart.lua) wraps hypridle, quickshell, and fcitx5 in `uwsm-app --`; [`keybindings.lua`](../../hypr/.config/hypr/keybindings.lua) does the same for foot, the browsers, and WhatsApp.
 - [`dhms-terminal-open`](../../bin/dhms-terminal-open), [`dhms-terminal`](../../bin/dhms-terminal), and [`restart-quickshell`](../../bin/restart-quickshell) all use `uwsm-app --`, so they inherit this environment.
 - `TERMINAL=xdg-terminal-exec` resolves through [`xdg-terminals.list`](../README.md), which names foot.
 

@@ -17,7 +17,7 @@ Both contain the literal `__HOST_PATH__`, replaced at install time with `$DOTFIL
 
 ## Integration
 
-Callers are `../extensions/copy-url/` and `../extensions/yt-dlp/`; each manifest `key` fixes the id in `allowed_origins`. Host scripts are Bash in `bin/` and use Wayland/`gum` tools for feedback, so the browser cannot call them unless the rendered manifest exists in its profile.
+Callers are `../extensions/copy-url/` and `../extensions/yt-dlp/`; each manifest `key` fixes the id in `allowed_origins`. Host scripts are Bash in `bin/` and report through `dhms-notification-send` (yt-dlp progress through `dhms-osd`); the browser cannot call them unless the rendered manifest exists in its profile.
 
 ## Generated state
 

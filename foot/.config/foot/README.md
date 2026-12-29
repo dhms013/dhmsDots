@@ -4,12 +4,12 @@ Wayland terminal with theme colors and CSI-u bindings for TUIs.
 
 ## Contents
 
-- `foot.ini` — `JetBrainsMono Nerd Font:size=7`, alpha 0.8, 10k scrollback, copy/paste, Shift+Return CSI-u.
+- `foot.ini` — `JetBrainsMono Nerd Font:size=7`, alpha 0.8, 10k scrollback, copy/paste, Shift+Return and Alt+Shift+Return CSI-u.
 
 ## Live config
 
 `foot/.config/foot/foot.ini` → `~/.config/foot/foot.ini` via stow. The package's
-`foot.desktop` is not copied; see [`dotfiles.sh`](../../../packages/scripts/dotfiles.sh).
+`foot.desktop` is stowed to `~/.local/share/applications/`; see [`dotfiles.sh`](../../../packages/scripts/dotfiles.sh).
 
 ## Integration
 

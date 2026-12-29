@@ -9,7 +9,7 @@ MPRIS/Pipewire media service (`dhms.media`, kinds `service` + `bar-widget`) that
 | `manifest.json` | id `dhms.media`, `keepLoaded: true`, service entry `Service.qml`, bar-widget entry `BarWidget.qml` |
 | `Service.qml` | tracks `Mpris.players` and Pipewire playback streams, orders sources, selects the active player, handles actions/volume keys, owns IPC target `media` |
 | `MediaModel.js` | pure proxy-player detection, metadata/label helpers, track signatures, and volume-step/OSD helpers |
-| `BarWidget.qml` | now-playing chip with a source-popup list; finds the running service via `bar.shell.firstPartyServiceFor("dhms.media")` |
+| `BarWidget.qml` | now-playing chip: left-click plays or pauses, middle-click skips, right-click opens the popup with controls and source list, wheel goes to the previous or next track; finds the running service via `bar.shell.firstPartyServiceFor("dhms.media")` |
 
 IPC methods include `status`, `playPause`, `next`, `previous`, `play`, `pause`, `sourceNext`, `sourcePrevious`, `sourceSwitch`, `sourceSwitchPrevious`, `volumeUp`, `volumeDown`, `toggleMute`, and `ping`.
 
@@ -19,7 +19,7 @@ Stowed to `~/.config/shell/plugins/services/media/`. The service mounts at start
 
 ## Integration
 
-`dhms-shell media ...` forwards to IPC; volume/media keybindings in `hypr/.config/hypr/keybindings.lua` call those methods. Feedback goes through `dhms-shell osd show`. `../audio/Panel.qml` uses the same player/stream matching helpers so labels agree between the mixer and the media chip.
+`dhms-shell media ...` forwards to IPC. The volume methods act only when the default sink is an `alsa_output.*` one and return `unhandled` otherwise; the volume keybindings in `hypr/.config/hypr/keybindings.lua` run `dhms-audio-output-volume` instead. Feedback goes through `shell.summon("dhms.osd", ...)`. `../../panels/audio/Panel.qml` reads `activePlayer` to highlight its stream in the mixer.
 
 ## Generated state
 

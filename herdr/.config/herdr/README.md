@@ -1,7 +1,8 @@
 # herdr config
 
-`config.toml` is the only tracked herdr source here. Herdr itself writes the
-registry, logs, sockets, and session state into this directory at runtime. The
+`config.toml` and the plugin sources in `plugins/` are tracked here. Herdr itself
+writes the registry, logs, sockets, and session state into `~/.config/herdr` at
+runtime; the table lists those files as untracked. The
 shipped settings mirror the old tmux layout so keybinds carry over.
 
 ## Contents
@@ -9,12 +10,12 @@ shipped settings mirror the old tmux layout so keybinds carry over.
 | Path | Role |
 | --- | --- |
 | `config.toml` | tracked settings: theme, terminal cwd, toast delivery, keys, UI |
-| `plugins.json` | runtime registry of enabled plugins (ignored) |
-| `.plugins.lock` | plugin-manager lock (ignored) |
-| `release-notes.json` | herdr's cached release notes (ignored) |
-| `session.json`, `sessions/`, `session-snapshots/` | live workspace/tab/pane state (ignored) |
-| `herdr-client.log`, `herdr-server.log` | runtime logs (ignored) |
-| `herdr-client.sock`, `herdr.sock` | runtime sockets (ignored) |
+| `plugins.json` | runtime registry of enabled plugins (untracked) |
+| `.plugins.lock` | plugin-manager lock (untracked) |
+| `release-notes.json` | herdr's cached release notes (untracked) |
+| `session.json`, `sessions/`, `session-snapshots/` | live workspace/tab/pane state (untracked) |
+| `herdr-client.log`, `herdr-server.log` | runtime logs (untracked) |
+| `herdr-client.sock`, `herdr.sock` | runtime sockets (untracked) |
 | [`plugins/`](plugins/README.md) | local plugin sources and plugin config state |
 
 `config.toml` uses `ctrl+space` as prefix, `theme.name = "terminal"` with

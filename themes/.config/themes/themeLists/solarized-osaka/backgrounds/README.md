@@ -14,7 +14,7 @@ this dir plus `~/Pictures/backgrounds`. With one image there is no rotation;
 there is no timer in any case.
 
 ## Integration
-`current/background` feeds the shell; the parent ships lock-screen images too.
+`current/background` feeds the shell; the parent ships a lock-screen image too.
 
 ## Generated state
 This dir is source; `current/` copies, `current/background`, and cached previews

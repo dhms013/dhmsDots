@@ -33,22 +33,27 @@ files rendered from templates).
 | foot | `~/.config/foot/foot.ini` includes `current/theme/foot.ini` |
 | ghostty | `~/.config/ghostty/config` sets `config-file` to `current/theme/ghostty.conf` |
 | kitty | `~/.config/kitty/kitty.conf` includes `current/theme/kitty.conf` |
-| hypr | `hyprland.lua` loads `current/theme/hyprland.lua`; colors are applied over IPC |
+| hypr | `hyprland.lua` loads `current/theme/hyprland.lua` on `hyprctl reload`; previews set colors over IPC |
+| gum | `envs.lua` loads `current/theme/gum_env.lua` |
 | nvim | `lua/plugins/theme.lua` -> `~/.cache/dhms/nvim-live/neovim.lua`, copied from `current/theme/neovim.lua` |
 | shell | `Commons/Colors.qml` reads `current/theme/colors.toml` and `shell.toml`; `applyTheme` swaps them live |
 | starship | `~/.config/starship.toml` -> `current/theme/starship.toml` |
 | browser | `theme-browser` reads `current/theme/chromium.theme`; `zen.css` is published for Zen |
-| wallpaper | `current/background` -> a file in `current/theme/backgrounds/` |
+| GTK | `theme-gnome` reads `current/theme/icons.theme` and the mode in `dhms-palette.json` |
+| Hermes | `hermes-theme-set` publishes `current/theme/hermes.yaml` as a skin |
+| share picker | `config.yaml` loads `current/theme/hyprland-preview-share-picker.css` |
+| wallpaper | `current/background` -> a file in `current/theme/backgrounds/`, or any image set by the picker or `background-set` |
 
 ## Integration
 
 | Script | Role |
 | --- | --- |
-| [`theme-set`](../../../bin/theme-set) | Normalizes the name, renders, reloads btop/Hyprland, commits live colors, updates browser and GTK |
+| [`theme-set`](../../../bin/theme-set) | Normalizes the name, renders, reloads btop/Hyprland, commits live colors, updates GTK, browser, and Hermes |
 | [`theme-template`](../../../bin/theme-template) | Copies static files, renders `themed/*.tpl`, swaps `next-theme` into `current/theme`, sets the wallpaper, pushes shell/nvim/browser |
 | [`dhms-theme-render`](../../../bin/dhms-theme-render) | Renders a theme into a scratch directory for picker previews without committing |
+| [`dhms-theme-live`](../../../bin/dhms-theme-live) | Recolors running apps for a preview, then restores or commits |
 | [`dhms-theme-switcher`](../../../bin/dhms-theme-switcher) | Builds the picker grid from `themeLists/*/preview.png` (or the first wallpaper) |
-| [`theme-install`](../../../bin/theme-install) | Clones a theme repo into `themeLists/` and applies it |
+| [`theme-install`](../../../bin/theme-install) | Checks the URL with `dhms-git-url-check`, clones the theme repo into `themeLists/` and applies it |
 
 `applyTheme` details: [shell docs](../../../shell/.config/shell/README.md).
 
@@ -61,8 +66,8 @@ previews are cached under `~/.cache/dhms/theme-selector/`, not in the repo.
 The committed `preview.png` files in `themeLists/` are sources.
 
 Edit `.tpl` files in [themed/](themed/README.md) or the theme sources in
-[themeLists/](themeLists/README.md). Never hand-edit `current/`, the `theme`
-link, or cached previews.
+[themeLists/](themeLists/README.md). Never hand-edit `current/` or
+cached previews.
 
 ## Conventions
 

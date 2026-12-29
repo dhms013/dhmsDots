@@ -6,11 +6,11 @@ not palette or wallpaper inputs.
 
 ## Contents
 `nordic-nightfall.webp`, `nordic-nightfall-4k.png`, `wallpapers-collage.webp`.
-The theme README links them by relative path.
+The theme README references them by relative path.
 
 ## Live config
 `stow themes` installs this dir at
-`~/.config/themes/themeLists/nordic-nightfall/submission-assets/`. applying the theme copies the whole source, including this dir, into
+`~/.config/themes/themeLists/nordic-nightfall/submission-assets/`. Applying the theme copies the whole source, including this dir, into
 gitignored `current/theme/`. No application links or reads these assets: the
 wallpaper set is [../backgrounds/](../backgrounds/README.md) and the picker
 thumbnail is the parent `preview.png`.

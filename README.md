@@ -85,41 +85,42 @@ My Hyprland config uses the following defaults:
 | Browser      | helium-browser |
 | AUR Helper   | [Paru](https://github.com/morganamilo/paru)         |
 
-These apps are referenced directly in Hyprland keybinds.
+Except for Paru, these apps are referenced directly in Hyprland keybinds.
 
 ---
 
 ## Virtual Machines
 
 Run a Windows VM in Docker using the dockur image. Docker is enabled on demand
-when you install the VM and is never a required package (remove it again when the
-VM goes away).
+when you install the VM and is never a required package. Removing the VM stops the
+Docker service; the packages stay installed.
 
 - **Windows 11** — `dockurr/windows`, hands-free install, connect over RDP.
 
 Install asks for a username/password up front; they are injected into the
 unattended install and remembered in `~/.config/dhms-vm/windows/credentials`
-(0600), shown by `dhms-vm status` / `launch`.
+(0600), so `dhms-vm launch` can log in over RDP.
 
-Install from the shell menu (`Setup > Install > VM`) or:
+Install from the shell menu (`Setup > Install > Windows`) or:
 
 ```bash
 dhms-vm install          # set up Windows 11
 dhms-vm status           # show VM status
-dhms-vm launch           # connect over RDP
+dhms-vm launch           # connect over RDP (stops the VM when RDP closes, unless -k)
 dhms-vm stop             # shut down
-dhms-vm remove           # delete (offers to remove Docker on the last VM)
+dhms-vm remove           # delete the VM and its disk, stop Docker
 ```
 
 Requires `/dev/kvm` and at least ~10 GB free in addition to the disk you
-allocate. Guest disks live in `~/.windows-vm`; shared folders default to
-`~/Windows`. The guest can only reach those paths — nothing else on the host.
+allocate. Guest disks live in `~/.windows-vm`, which `remove` deletes; shared folders default to
+`~/Windows` and are kept. The guest can only reach those paths — nothing else on the host.
 
 ---
 
 ## Dependencies
 
 - Hyprland installed (basic setup)
+- uwsm — starts the shell and most apps, and my package list does not install it
 - Bash — I never use zsh or fish
 - Internet connection~
 
@@ -132,23 +133,31 @@ This repo manages configs for:
 - bash
 - btop
 - fastfetch
+- fcitx5
+- foot
 - ghostty
+- herdr
 - hypr
 - hyprland-preview-share-picker
+- imv
 - kitty
+- mpv
 - nvim
 - shell — the dhms desktop shell (Quickshell, adapted from [Omarchy](https://omarchy.org/)) — [docs](./shell/.config/shell/README.md)
 - sddm theme
 - starship — rendered by the theme engine into `~/.config/themes/current/theme/starship.toml` (not stowed directly)
 - themes
+- tmux
 - uwsm (yes, I use uwsm because it's just easier 🤣)
 - yazi
+
+Most of these are stowed. fcitx5, imv, mpv, uwsm and yazi are copied from [config](./config/README.md) instead, along with a few smaller files.
 
 ---
 
 ## Installation
 
-> ⚠️ **Heads up** — existing configs will be **replaced** by stow. Back them up before running the installer.
+> ⚠️ **Heads up** — existing configs will be **replaced**. Stowed ones are first moved to `.bak.<timestamp>`, but the files copied from [config](./config/README.md) overwrite yours without a backup. Back them up before running the installer.
 
 ### 1. One-line command
 
@@ -175,9 +184,15 @@ bash install.sh
 
 This will:
 - Install all listed packages
-- Stow dotfiles
+- Stow dotfiles and copy the extra configs
+- Enable services, set default apps, and set up the browsers, the `dhms` theme and the SDDM theme
+- Run the [migrations](./packages/migrations/README.md)
+- Remove `htop`, `vim`, `dolphin` and `dunst` if they are installed
 
-**Reboot after.** Recommended to make sure all configs are applied properly.
+The installer reboots at the end. If a step fails, it lists that step and does not
+reboot: fix the error and run `bash install.sh` again.
+
+After changing something, run `dhms test`; see [tests](./tests/README.md).
 
 ---
 

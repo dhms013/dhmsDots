@@ -11,19 +11,19 @@ Freedesktop notification service (`dhms.notifications`, kind `service`) that own
 | `NotificationLogic.js` | pure snapshot/parse/filter helpers; browser-specific body sanitizing and DND bypass |
 | `components/NotificationCard.qml` | presentational card used by popups, history, and `dhms-notification-send` action toasts |
 
-IPC methods include `dndState`, `toggleDnd`, `setDnd`, `isDnd`, `showHistory`, `clear`, and `dismissAll`.
+IPC methods include `dndState`, `toggleDnd`, `setDnd`, `isDnd`, `showHistory`, `clear`, `dismissAll`, `dismissOne`, `dismiss`, `invokeLast`, and `ping`.
 
 ## Live config
 
-Stowed to `~/.config/shell/plugins/notifications/`. First-party services mount at startup; `keepLoaded` and `disabledPlugins[]` apply. No `shell.json` entry is needed. Popups render only on the focused monitor and clear the bar only when it sits on the top or right edge; the bar indicator `Dnd.qml` reads and toggles this service.
+Stowed to `~/.config/shell/plugins/notifications/`. First-party services mount at startup; disable with `disabledPlugins[]`. No `shell.json` entry is needed. Popups render only on the focused monitor and clear the bar only when it sits on the top or right edge; the bar indicator `Dnd.qml` reads and toggles this service.
 
 ## Integration
 
-`dhms-notification-send` sends user-action toasts through the same card component, and `dhms-shell notifications ...` forwards to the IPC target. Popups clear `shell.hide("dhms.notifications")` on dismissal so the host's open-panel state stays honest. `PersistentProperties { reloadableId: "dhms-notifications" }` preserves DND across in-process QML reloads.
+`dhms-notification-send` sends user-action toasts through the same card component, and `dhms-shell notifications ...` forwards to the IPC target. Clicking a popup runs its `--exec` command or default action, else focuses the sender's window; right-click dismisses it. `PersistentProperties { reloadableId: "dhms-notifications" }` preserves DND across in-process QML reloads.
 
 ## Generated state
 
-`~/.local/state/dhms/notifications.json` holds the `dnd` preference. Live popups are one JSON file each in `~/.local/state/dhms/notifications/`; expired/dismissed entries move to `.../history/` (trimmed to `historyLimit`) with image copies in `.../images/`.
+`~/.local/state/dhms/notifications.json` holds the `dnd` preference. Live popups are one JSON file each in `~/.local/state/dhms/notifications/`; expired/dismissed entries move to `.../history/` (trimmed to `historyLimit`, 10) with image copies in `.../images/`. Notifications silenced by DND go straight to history, except transient, `notify-send`, and `dhms-action` ones.
 
 ## Conventions
 

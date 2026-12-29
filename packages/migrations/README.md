@@ -4,14 +4,15 @@ One-shot scripts that adapt an existing machine to changes the plain installer c
 
 ## Contents
 
-Four shipped scripts, each named `<unix-timestamp>.sh`:
+Five shipped scripts, each named `<unix-timestamp>.sh`:
 
 | Migration | Effect |
 |-----------|--------|
-| `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta` |
+| `1796196398.sh` | Switches installed `opencode-bin` to `opencode-beta`; with `opencode-beta` installed, also removes the `opencode-agent-skills` plugin from the OpenCode config and installs the Herdr integration |
 | `1797219363.sh` | Installs the `dhms lint` linters: shellcheck, lua (`luac`), qt6-declarative (Qt 6 `qmllint`), jq |
 | `1797909910.sh` | Installs pacman-contrib if missing, sets `PACCACHE_ARGS=-k2` and enables `paccache.timer` (weekly pacman cache cleanup) |
 | `1798429190.sh` | If `~/.config/herdr` is not fully linked, copies it to a timestamped `.bak` and re-stows `herdr` file by file (`--no-folding`), moving aside real files in the way; then runs `bin/setup-herdr` to register and check the agent-toasts plugin and agent integrations |
+| `1798530412.sh` | Installs `yt-dlp`, which the browser download extension runs |
 
 ## Live config
 

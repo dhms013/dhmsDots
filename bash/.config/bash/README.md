@@ -10,7 +10,7 @@ supported.
 |------|---------|
 | `rc` | Source order: `aliases`, `envs`, `functions`, `init`, `shell`; binds `inputrc` only for interactive shells |
 | `aliases` | `eza`, `fzf`, git short aliases, `fetch`, `t`, `n`, and `c` |
-| `envs` | `SUDO_EDITOR` from `$EDITOR`, FZF/bat/man defaults, newest OpenJDK `JAVA_HOME`, `PATH`, `DHMSDOTS_PATH` |
+| `envs` | `SUDO_EDITOR` from `$EDITOR`, FZF/bat/man defaults, newest OpenJDK `JAVA_HOME`, `PATH`, `DHMSDOTS_PATH`, optional `direnv` hook |
 | `functions` | Sources module files in `~/.config/bash/modules/`, skipping Markdown |
 | `init` | Optional `starship`, `zoxide`, and system `fzf` completion/keybindings |
 | `inputrc` | Readline: arrow-key history search, case-insensitive completion, hidden-file rules |
@@ -27,7 +27,8 @@ bash/.config/bash/inputrc    -> ~/.config/bash/inputrc
 bash/.bashrc                 -> ~/.bashrc
 ```
 
-Existing targets are moved to timestamped `.bak.<timestamp>` paths first.
+An existing `~/.bashrc` is moved to `~/.bashrc.bak.<timestamp>` first. A real
+`~/.config/bash` is not moved, so a file there with the same name makes stow stop.
 
 ## Integration
 
@@ -36,7 +37,7 @@ Existing targets are moved to timestamped `.bak.<timestamp>` paths first.
 [`bin/` helpers](../../../bin/) available, and exports `DHMSDOTS_PATH` for
 scripts that need the repo root. `JAVA_HOME` is recomputed at every shell start
 from `/usr/lib/jvm/java-*-openjdk` using `sort -V`, so JDK upgrades do not leave
-a stale path.
+a stale path; without a JDK it stays unset.
 
 Aliases reach other stowed packages: `fetch` runs the
 [fastfetch wrapper](../../../fastfetch/.config/fastfetch/README.md), `icat` /

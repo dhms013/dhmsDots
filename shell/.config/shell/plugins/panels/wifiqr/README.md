@@ -8,7 +8,7 @@ Standalone panel (`dhms.wifiqr`, kind `panel`) that renders the connected networ
 |---|---|
 | `manifest.json` | id `dhms.wifiqr`, entry `panel: Panel.qml` |
 | `Panel.qml` | runs `dhms-network-qr --meta [iface]`, renders the matrix, password reveal toggle, layer namespace `dhms-network-qr` |
-| `Model.js` | pure parser for the `<meta|matrix>` output: meta line carries iface/security/ssid, remaining lines carry dot groups |
+| `Model.js` | pure parser for the `<meta|matrix>` output: meta line carries iface/security/ssid, remaining lines are the square 0/1 matrix |
 
 ## Live config
 
@@ -16,7 +16,7 @@ Stowed to `~/.config/shell/plugins/panels/wifiqr/`. First-party panels load on s
 
 ## Integration
 
-Opened from the network panel's share action or `dhms-shell shell summon dhms.wifiqr '<payload>'`. `dhms-network-qr` reads the real NetworkManager connection, so SSID/password handling stays in the existing helper. Dismissal calls `shell.hide("dhms.wifiqr")`.
+Opened from the network panel's share action or `dhms-shell shell summon dhms.wifiqr '<payload>'`. `dhms-network-qr` reads the real NetworkManager connection, so SSID/password handling stays in the existing helper; the password reveal reads it with `dhms-network-password <iface>`. Dismissal calls `shell.hide("dhms.wifiqr")`.
 
 ## Generated state
 
