@@ -11,6 +11,7 @@ DOTFILES="$HOME/.dhmsDots"
 CURRENT_BRANCH=$(git -C "$DOTFILES" rev-parse --abbrev-ref HEAD)
 MAIN_BRANCH="main"
 RESTORE_BRANCH=false
+STASHED=false
 NVIDIA_MODULE=$(find /usr/lib/modules/"$(uname -r)" -name "nvidia.ko*" 2>/dev/null | head -1)
 
 # Shared with pkg-update (bin/pkg-update writes it). Deliberately /tmp: it is
@@ -89,10 +90,15 @@ git_check_branch() {
     fi
   fi
 
-  local HAS_STASH=false
-  if ! git -C "$DOTFILES" diff --quiet; then
-    git -C "$DOTFILES" stash push -m "dhms-update"
-    HAS_STASH=true
+  # Staged changes count too: a rebase refuses to start with either kind.
+  if [ -n "$(git -C "$DOTFILES" status --porcelain --untracked-files=no)" ]; then
+    if ! git -C "$DOTFILES" stash push -m "dhms-update"; then
+      # Switching branches now could lose the changes, so leave git alone.
+      record_failure "git stash (dhmsDots itself was not updated)"
+      RESTORE_BRANCH=false
+      return
+    fi
+    STASHED=true
   fi
 
   if [ "$CURRENT_BRANCH" = "$MAIN_BRANCH" ]; then
@@ -108,37 +114,49 @@ git_check_branch() {
   fi
 
   if [ "$RESTORE_BRANCH" = true ]; then
-    # Rebase the host branch onto main; on conflict, abort cleanly and stay
-    # on main rather than leaving the repo mid-rebase for every future run
-    # to trip over.
-    if ! git -C "$DOTFILES" rebase "$MAIN_BRANCH" "$CURRENT_BRANCH"; then
-      git -C "$DOTFILES" rebase --abort
-      gum log --level warn "Rebase of $CURRENT_BRANCH onto $MAIN_BRANCH conflicted — aborted. Resolve manually with: git -C $DOTFILES rebase $MAIN_BRANCH $CURRENT_BRANCH"
-      RESTORE_BRANCH=false
+    # Rebase the host branch onto main. If that fails, the branch stays as it
+    # was, and the steps below run without main's updates.
+    local out
+    if ! out=$(git -C "$DOTFILES" rebase "$MAIN_BRANCH" "$CURRENT_BRANCH" 2>&1); then
+      # Only a rebase that stopped halfway can be aborted.
+      if git -C "$DOTFILES" rebase --abort 2>/dev/null; then
+        gum log --level warn "Rebase of $CURRENT_BRANCH onto $MAIN_BRANCH hit a conflict and was undone. Resolve manually with: git -C $DOTFILES rebase $MAIN_BRANCH $CURRENT_BRANCH"
+      else
+        gum log --level warn "Could not rebase $CURRENT_BRANCH onto $MAIN_BRANCH: $out"
+      fi
+      record_failure "git rebase"
     fi
-  fi
-
-  if ! git -C "$DOTFILES" checkout -q "$MAIN_BRANCH"; then
-    # Popping the stash onto the wrong branch would be worse than leaving it.
-    record_failure "git checkout $MAIN_BRANCH"
-  elif [ "$HAS_STASH" = true ]; then
-    # On conflict: leave the stash INTACT and finish. The stash holds the
-    # user's only copy of their local changes — never overwrite or drop it
-    # from a script. Manual recovery: `git stash pop` (or `git stash show -p`).
-    if ! git -C "$DOTFILES" stash pop; then
-      gum log --level warn "Stash conflict — your local changes are safe in 'git stash'. Resolve manually, then drop the stash."
-      # The failed pop leaves conflict markers and staged entries in the
-      # working tree; the tree was clean before the pop, so resetting it
-      # restores HEAD without touching the (intact) stash.
-      git -C "$DOTFILES" reset -q
-      git -C "$DOTFILES" checkout -- .
-    fi
+  else
+    git -C "$DOTFILES" checkout -q "$MAIN_BRANCH" || record_failure "git checkout $MAIN_BRANCH"
   fi
 }
 
+# Make sure the host branch is checked out, then put local changes back. In that
+# order: a change to a file that differs between the branches only fits its own branch.
+# Also runs when the update is interrupted, so it must be safe to call twice.
 git_restore() {
   if [ "$RESTORE_BRANCH" = true ]; then
-    git -C "$DOTFILES" checkout "$CURRENT_BRANCH" || record_failure "git branch restore"
+    RESTORE_BRANCH=false
+    if ! git -C "$DOTFILES" checkout "$CURRENT_BRANCH"; then
+      record_failure "git branch restore"
+      [ "$STASHED" = true ] && gum log --level warn "Your local changes are safe in 'git stash'."
+      STASHED=false
+    fi
+  fi
+
+  [ "$STASHED" = true ] || return 0
+  STASHED=false
+  # --index keeps staged changes staged; it fails without touching anything when
+  # the index no longer fits, and then a plain pop can still work.
+  git -C "$DOTFILES" stash pop --index 2>/dev/null && return 0
+  if ! git -C "$DOTFILES" stash pop; then
+    # The stash holds the only copy of the local changes: never drop it here.
+    gum log --level warn "Stash conflict: your local changes are safe in 'git stash'. Resolve manually, then drop the stash."
+    record_failure "restoring local changes"
+    # The failed pop leaves conflict markers and staged entries behind. The
+    # tree was clean before it, so this only removes those.
+    git -C "$DOTFILES" reset -q
+    git -C "$DOTFILES" checkout -- .
   fi
 }
 
@@ -283,12 +301,28 @@ esac
 # Set only for the logged child, so it does not wrap itself again.
 [ -n "${DHMS_UPDATE_LOG:-}" ] || run_logged "$@"
 
-hyprctl dispatch tagwindow +noidle &>/dev/null || true
+# Keep the screen awake while this window works: windows.lua inhibits idling for
+# the noidle tag. By address, because another window may be focused at the end.
+WINDOW=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty' 2>/dev/null)
+tag_window() {
+  [ -n "$WINDOW" ] || return 0
+  hyprctl dispatch "hl.dsp.window.tag({ tag = \"$1\", window = \"address:$WINDOW\" })" &>/dev/null
+}
+
+finish() {
+  git_restore
+  tag_window -noidle
+}
+trap finish EXIT
+tag_window +noidle
 
 show-logo
 input_password
 
 git_check_branch
+# Before the steps, so they run this checkout's scripts and migrations, local
+# changes included.
+git_restore
 
 echo -e "\033[38;2;0;204;119mUpdating dhmsDots\033[0m"
 keyrings || record_failure "keyrings"
@@ -297,8 +331,6 @@ frmwr-updt || record_failure "firmware update"
 migrate-run || record_failure "migrations"
 pkg-check-orphan || record_failure "orphan check"
 sudo updatedb || record_failure "updatedb"
-
-git_restore
 sudo paccache -rk2 || record_failure "pacman cache cleanup"
 hyprctl reload || record_failure "hyprctl reload"
 
@@ -311,5 +343,3 @@ fi
 if ((${#FAILED_STEPS[@]} > 0)) || has_failed_packages; then
   exit 1
 fi
-
-hyprctl dispatch tagwindow -- -noidle &>/dev/null || true

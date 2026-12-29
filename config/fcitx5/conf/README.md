@@ -13,7 +13,7 @@
 
 ## Live config
 
-`config/fcitx5/conf/` → `~/.config/fcitx5/conf/` via [`dotfiles.sh`](../../../packages/scripts/dotfiles.sh); migration [`1791654517.sh`](../../../packages/migrations/1791654517.sh) copies the same tree with a backup step. See the [parent README](../README.md) for `config` and `profile`.
+`config/fcitx5/conf/` → `~/.config/fcitx5/conf/` via [`dotfiles.sh`](../../../packages/scripts/dotfiles.sh). See the [parent README](../README.md) for `config` and `profile`.
 
 ## Integration
 

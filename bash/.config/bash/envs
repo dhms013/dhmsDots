@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Editor used by CLI
 export SUDO_EDITOR="$EDITOR"
 export FZF_DEFAULT_OPTS="--ansi --preview-window 'right:60%' --preview 'bat --color=always --style=numbers --line-range :500 {}'"
@@ -8,11 +9,14 @@ export MANROFFOPT="-c"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 
 # Pick the newest installed OpenJDK instead of a hardcoded version, so a JDK
-# upgrade (java-26 -> java-31) does not leave a dangling JAVA_HOME.
-JAVA_HOME="$(ls -d /usr/lib/jvm/java-*-openjdk 2>/dev/null | sort -V | tail -n 1)"
-if [ -n "$JAVA_HOME" ]; then
+# upgrade (java-26 -> java-31) does not leave a dangling JAVA_HOME. No `ls`: it
+# is an alias here, and its listing would end up in PATH.
+JAVA_HOME="$(printf '%s\n' /usr/lib/jvm/java-*-openjdk | sort -V | tail -n 1)"
+if [ -d "$JAVA_HOME" ]; then
   export JAVA_HOME
   export PATH="$JAVA_HOME/bin:$PATH"
+else
+  unset JAVA_HOME
 fi
 export PATH="$PATH:${HOME}/.dhmsDots/bin"
 export PATH="$PATH:${HOME}/.local/bin"

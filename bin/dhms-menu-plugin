@@ -9,6 +9,7 @@ set -euo pipefail
 
 PLUGIN_ICON=$'\U000f0431'
 
+# shellcheck disable=SC2016 # $id and $plugins are jq variables
 case "${1:-}" in
   enable) filter='(.enabled | not)' ;;
   disable) filter='.canDisable and .enabled' ;;

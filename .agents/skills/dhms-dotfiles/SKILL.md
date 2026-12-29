@@ -51,16 +51,17 @@ system packages.
 
 ## `packages/`: bootstrap and migrations
 
-Test affected bootstrap steps in isolation. The full installer can change
+Run `bin/dhms-test installer migrations`: it runs the real `install.sh` and
+every migration in a sandbox. Never run them directly to test; the installer can change
 packages and stowed configs and reboot the host.
 
 ## Before reporting
 
-Run `bin/dhms-lint` (no arguments lints every changed or untracked file; or
-pass paths). It runs `bash -n` and `shellcheck` on Bash, `luac -p` on Lua,
-Qt 6 `qmllint` on QML and `jq` on JSON, and exits 1 on any failure. Fix
-failures in files you touched. The Claude Code hook and the OpenCode plugin
-run it after each edit; other agents run it by hand. Lint proves syntax only,
-not desktop behavior.
+Run `bin/dhms-test` (no arguments: changed files; `--all`: everything). It
+lints, then runs the matching suites in a sandbox, plus read-only checks of the
+running desktop. The Claude Code hook and the OpenCode plugin run it after each
+edit; other agents run it by hand. Always report passed, failed and skipped
+counts, the log path and the details of each failure. How to read results and
+write tests: `tests/README.md`.
 
 Report the checks that passed and the desktop behavior you observed.

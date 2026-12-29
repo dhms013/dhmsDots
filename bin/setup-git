@@ -6,8 +6,8 @@ set -euo pipefail
 
 # ── Input ─────────────────────────────────────────────────────
 input() {
-  read -p "Name  : " name
-  read -p "Email : " email
+  read -rp "Name  : " name
+  read -rp "Email : " email
 }
 
 # ── Git global config ─────────────────────────────────────────
@@ -49,7 +49,7 @@ test_connection() {
     done
   ) &
   spinner_pid=$!
-  if [ -t 0 ]; then read -n 1 -s; else read -n 1 -s </dev/tty; fi || true
+  if [ -t 0 ]; then read -rn 1 -s; else read -rn 1 -s </dev/tty; fi || true
   kill "$spinner_pid" 2>/dev/null || true
   wait "$spinner_pid" 2>/dev/null || true
   printf '\r%*s\r' 70 ''

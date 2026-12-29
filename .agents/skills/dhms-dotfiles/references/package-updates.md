@@ -14,8 +14,8 @@ Every package has one source, and only that source may update it.
 3. An AUR helper such as `paru` is expected to update from the AUR.
 
 `pkg-update` implements these rules; `build_plan` resolves the sources and
-local-build pins live in `~/.local/state/dhms/package-sources`. The version
-on `main` is the one `dhms-update` runs, so check that branch has it. Read
+local-build pins live in `~/.local/state/dhms/package-sources`. `dhms-update`
+runs the version in the checkout, local changes included. Read
 the code or run the plan before stating what it does: the intent in a script's
 comments is not proof that the branch ever runs.
 
@@ -76,8 +76,10 @@ comments is not proof that the branch ever runs.
 - `dhms-update` must run unattended apart from its branch choice, the sudo
   password and the reboot question. Keep previews and confirmations in the
   `plan` subcommand, and the update computation in `pkg-update`.
-- `dhms-update` checks out `main` before it runs `pkg-update`, so a change
-  committed only to a machine branch is not used. Say so in the plan.
+- `dhms-update` rebases the machine branch onto `main` and restores local
+  changes before it runs `pkg-update` and the other steps, so they use the
+  branch's own commits and uncommitted edits. Only "Stay on main" leaves the
+  branch's commits out. A change must still be on `main` to reach other machines.
 - Copy the look of `post_update`/`show_update_log` for update lists: a
   `gum style` box, then `gum log` lines as `pkg: installed -> available` with
   the source.

@@ -28,7 +28,7 @@ bootstrap_repo() {
     git -C "$DOTFILES_DIR" pull
   else
     echo "==> Cloning dhmsDots"
-    git clone --depth=1 "https://github.com/$REPO.git" "$DOTFILES_DIR"
+    git clone --depth=1 --branch "$BRANCH" "https://github.com/$REPO.git" "$DOTFILES_DIR"
   fi
 }
 
@@ -43,13 +43,13 @@ sudo_keepalive() {
   done 2>/dev/null &
 }
 
-# ── 3. Source a module script ─────────────────────────────────────────────────
+# ── 3. Run a module script ────────────────────────────────────────────────────
+# A failed module does not stop the later ones; it is reported at the end.
+FAILED_MODULES=()
 run_module() {
-  local script="$SCRIPTS_DIR/$1"
-  if [ -f "$script" ]; then
-    bash "$script"
-  else
-    echo "==> Warning: module not found: $script"
+  if ! bash "$SCRIPTS_DIR/$1"; then
+    echo "==> $1 failed, continuing"
+    FAILED_MODULES+=("$1")
   fi
 }
 
@@ -78,31 +78,45 @@ reboot_countdown() {
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
-check_os
-sudo_keepalive
+# In a function, so that `curl | bash` has read the whole script before anything
+# runs: a command reading stdin would otherwise swallow the rest of it.
+main() {
+  check_os
+  sudo_keepalive
 
-# Pre-flight: ensure git is available before cloning
-if ! command -v git >/dev/null; then
-  echo "==> git not found, installing..."
-  sudo pacman -S --needed --noconfirm git
-fi
+  # Pre-flight: ensure git is available before cloning
+  if ! command -v git >/dev/null; then
+    echo "==> git not found, installing..."
+    sudo pacman -S --needed --noconfirm git
+  fi
 
-bootstrap_repo
-cd "$DOTFILES_DIR"
+  bootstrap_repo
+  cd "$DOTFILES_DIR"
 
-run_module logo.sh
-run_module resolver.sh
+  run_module logo.sh
+  run_module resolver.sh
 
-sudo usermod -aG input "${USER}"
+  sudo usermod -aG input "${USER}"
 
-run_module install.sh
-run_module dotfiles.sh
-run_module services.sh
-run_module dirs.sh
-run_module defaults.sh
-run_module browsers.sh
-run_module theme.sh
-run_module sddm.sh
-run_module uninstall.sh
+  run_module install.sh
+  run_module dotfiles.sh
+  run_module services.sh
+  run_module dirs.sh
+  run_module defaults.sh
+  run_module browsers.sh
+  run_module theme.sh
+  run_module sddm.sh
+  run_module migrations.sh
+  run_module uninstall.sh
 
-reboot_countdown
+  if ((${#FAILED_MODULES[@]} > 0)); then
+    echo ""
+    echo "==> Setup is NOT finished. These steps failed: ${FAILED_MODULES[*]}"
+    echo "==> Fix the errors above, then rerun: bash $DOTFILES_DIR/install.sh"
+    exit 1
+  fi
+
+  reboot_countdown
+}
+
+main

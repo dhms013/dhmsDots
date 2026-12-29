@@ -57,13 +57,17 @@ stow_dotfiles() {
     done < <(find "$DOTFILES_DIR/$pkg" -type f)
   done
 
+  # Real directories, or stow links the whole of ~/.local (or ~/.config) into the
+  # repo on a machine that does not have it yet, and apps then write there.
+  mkdir -p "$HOME/.config" "$HOME/.local/share/applications"
+
   echo "==> Stowing dotfiles"
   cd "$DOTFILES_DIR" || exit 1
   # No --adopt: after backup_if_exists there is nothing to adopt, and adopt
   # would silently rewrite repo files with machine-local content if a target
   # slipped through (e.g. a nested path the backup loop did not cover).
-  stow "${STOW_PKGS[@]}"
-  stow --no-folding "${NOFOLD_PKGS[@]}"
+  stow "${STOW_PKGS[@]}" || exit 1
+  stow --no-folding "${NOFOLD_PKGS[@]}" || exit 1
 }
 
 copy_extra_configs() {
@@ -71,8 +75,7 @@ copy_extra_configs() {
   # applications/ was removed: since the quickshell -> dhms shell migration the
   # shell ships its own launchers, so nothing is copied to
   # ~/.local/share/applications from here anymore.
-  cp -R "$DOTFILES_DIR/config/"* ~/.config/
-  chmod -R 775 ~/.dhmsDots/bin/
+  cp -R "$DOTFILES_DIR/config/"* ~/.config/ || exit 1
   mkdir -p ~/.config/themes/current/
 }
 
@@ -90,3 +93,5 @@ stow_dotfiles
 copy_extra_configs
 "$DOTFILES_DIR/bin/setup-herdr" || echo "==> Herdr setup failed, rerun it with: dhms setup herdr"
 restart_terminal
+# Whether a terminal was running to reload says nothing about the setup.
+exit 0

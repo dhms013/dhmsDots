@@ -92,7 +92,7 @@ done < <(jq -c '.entryPoints | to_entries[] | .value' "$MANIFEST")
 # everywhere else -- the bar falls back to the built-in, the widget is skipped --
 # leaving a plugin that installs, enables, and does nothing, explained only by a
 # line on the shell's console. Refuse it here, while there is still someone to
-# tell. First-party plugins are held to the same table in plugins-test.sh; a kind
+# tell. First-party plugins are held to the same table in tests/suites/shell.sh; a kind
 # not listed is left alone rather than guessed at.
 for kind_entry_point in \
   "bar:bar" \

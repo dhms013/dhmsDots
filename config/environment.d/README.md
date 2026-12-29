@@ -10,7 +10,7 @@
 
 ## Live config
 
-`config/environment.d/envvars.conf` → `~/.config/environment.d/envvars.conf`, copied by [`dotfiles.sh`](../../packages/scripts/dotfiles.sh). Migration [`1791654517.sh`](../../packages/migrations/1791654517.sh) also backs up that directory and installs this single file.
+`config/environment.d/envvars.conf` → `~/.config/environment.d/envvars.conf`, copied by [`dotfiles.sh`](../../packages/scripts/dotfiles.sh).
 
 The name matters: systemd's user environment generator reads `*.conf` files in `~/.config/environment.d/`. This is not sourced by Bash, so a plain shell script does not inherit these values from the file itself.
 

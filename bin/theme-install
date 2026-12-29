@@ -15,6 +15,9 @@ if [[ -z $REPO_URL ]]; then
   exit 1
 fi
 
+# Same check as dhms-plugin-add: refuses git options and transport helpers.
+dhms-git-url-check "$REPO_URL" || exit 1
+
 THEMES_DIR="$HOME/.config/themes/themeLists"
 REPO_URL="${REPO_URL%/}"
 THEME_NAME=$(basename "$REPO_URL" .git | sed -E 's/^omarchy-//; s/-theme$//')

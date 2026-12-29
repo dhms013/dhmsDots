@@ -10,7 +10,7 @@ THEME_NAME="dhms"
 
 install_sddm_theme() {
   echo "==> Installing SDDM theme"
-  sudo cp -r "$DOTFILES_DIR/packages/sddm/dhms" /usr/share/sddm/themes/
+  sudo cp -r "$DOTFILES_DIR/packages/sddm/dhms" /usr/share/sddm/themes/ || exit 1
 }
 
 configure_sddm() {

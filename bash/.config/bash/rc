@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC1090
 source ~/.config/bash/aliases
 source ~/.config/bash/envs
 source ~/.config/bash/functions

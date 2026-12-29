@@ -87,6 +87,7 @@ traffic_worker() {
 }
 
 for (( i = 0; i < parallel; i++ )); do
+  # shellcheck disable=SC2086 # one URL per word
   traffic_worker $fast_urls &
   traffic_pids+=("$!")
 done

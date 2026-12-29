@@ -492,6 +492,7 @@ EOF
     fi
   done
 
+  # shellcheck disable=SC2086 # one option per word
   SELECTED_RAM=$(echo $RAM_OPTIONS | tr ' ' '\n' | gum choose --selected="4G" --header="How much RAM would you like to allocate to the $(os_label) VM?")
 
   # Check if user cancelled
@@ -537,6 +538,7 @@ EOF
     DEFAULT_DISK="32G"
   fi
 
+  # shellcheck disable=SC2086 # one option per word
   SELECTED_DISK=$(echo $DISK_OPTIONS | tr ' ' '\n' | gum choose --selected="$DEFAULT_DISK" --header="How much disk space would you like to give the $(os_label) VM? (64GB+ recommended)")
 
   # Check if user cancelled
@@ -546,7 +548,7 @@ EOF
   fi
 
   # Extract just the number for prerequisite check
-  DISK_SIZE_NUM=$(echo "$SELECTED_DISK" | sed 's/G//')
+  DISK_SIZE_NUM=${SELECTED_DISK%G}
 
   # Re-check prerequisites with selected disk size
   check_prerequisites "$DISK_SIZE_NUM"
@@ -655,7 +657,7 @@ remove_vm() {
 
   rm -f "$HOME/.local/share/applications/dhms-vm-$OS.desktop"
   rm -f "$KRB5_CONF"
-  rm -rf "$CRED_BASE/$OS"
+  rm -rf "${CRED_BASE:?}/${OS:?}"
 
   # Docker is only a VM dependency here: when the last VM goes, stop the
   # daemon automatically (sudo prompts for the password inline). The docker

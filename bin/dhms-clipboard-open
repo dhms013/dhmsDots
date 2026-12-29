@@ -30,7 +30,10 @@ open_image() {
   local path="$1"
 
   [[ -r $path ]] || exit 1
-  exec tensaku-edit "$path"
+  # Same editor and settings as the screenshot command.
+  exec satty --filename "$path" \
+    --output-filename "${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots/screenshot-$(date +'%Y-%m-%d_%H-%M-%S').png" \
+    --early-exit --actions-on-enter save-to-clipboard --save-after-copy --copy-command wl-copy
 }
 
 open_text() {
@@ -45,14 +48,15 @@ open_text() {
   fi
 
   if [[ -n $url ]]; then
-    exec dhms-launch-browser "$url"
+    exec xdg-open "$url"
   fi
 
   open_dir="${XDG_STATE_HOME:-$HOME/.local/state}/dhms/clipboard-open"
   mkdir -p "$open_dir"
   open_file=$(mktemp --tmpdir="$open_dir" clipboard.XXXXXX.txt) || exit 1
   printf '%s' "$text" >"$open_file"
-  exec dhms-launch-editor "$open_file"
+  # Not xdg-open: text/plain can belong to an office suite.
+  exec uwsm-app -- xdg-terminal-exec --title=nvim -e nvim "$open_file"
 }
 
 case "$entry_type" in

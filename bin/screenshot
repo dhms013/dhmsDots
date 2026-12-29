@@ -25,42 +25,55 @@ get_rectangles() {
   hyprctl clients -j | jq -r --arg ws "$active_workspace" '.[] | select(.workspace.id == ($ws | tonumber)) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
 }
 
+# Freeze the screen while selecting, if a tool for it is installed.
+freeze() {
+  PID=""
+  if command -v wayfreeze >/dev/null; then
+    wayfreeze &
+  elif command -v hyprpicker >/dev/null; then
+    hyprpicker -r -z >/dev/null 2>&1 &
+  else
+    return
+  fi
+  PID=$!
+  sleep .1
+}
+
+unfreeze() {
+  [[ -z $PID ]] || kill "$PID" 2>/dev/null
+}
+
 # Select based on mode
 case "$MODE" in
 region)
-  wayfreeze &
-  PID=$!
-  sleep .1
+  freeze
   SELECTION=$(slurp 2>/dev/null)
-  kill $PID 2>/dev/null
+  unfreeze
   ;;
 windows)
-  wayfreeze &
-  PID=$!
-  sleep .1
+  freeze
   SELECTION=$(get_rectangles | slurp -r 2>/dev/null)
-  kill $PID 2>/dev/null
+  unfreeze
   ;;
 fullscreen)
   SELECTION=$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"')
   ;;
 smart | *)
   RECTS=$(get_rectangles)
-  wayfreeze &
-  PID=$!
-  sleep .1
+  freeze
   SELECTION=$(echo "$RECTS" | slurp 2>/dev/null)
-  kill $PID 2>/dev/null
+  unfreeze
 
+  # Coordinates are negative on a monitor left of or above the main one.
   # If the selction area is L * W < 20, we'll assume you were trying to select whichever
   # window or output it was inside of to prevent accidental 2px snapshots
-  if [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]([0-9]+)x([0-9]+)$ ]]; then
+  if [[ "$SELECTION" =~ ^(-?[0-9]+),(-?[0-9]+)[[:space:]]([0-9]+)x([0-9]+)$ ]]; then
     if ((BASH_REMATCH[3] * BASH_REMATCH[4] < 20)); then
       click_x="${BASH_REMATCH[1]}"
       click_y="${BASH_REMATCH[2]}"
 
       while IFS= read -r rect; do
-        if [[ "$rect" =~ ^([0-9]+),([0-9]+)[[:space:]]([0-9]+)x([0-9]+) ]]; then
+        if [[ "$rect" =~ ^(-?[0-9]+),(-?[0-9]+)[[:space:]]([0-9]+)x([0-9]+) ]]; then
           rect_x="${BASH_REMATCH[1]}"
           rect_y="${BASH_REMATCH[2]}"
           rect_width="${BASH_REMATCH[3]}"

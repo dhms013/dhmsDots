@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# Stand-in for a system command inside the test sandbox. It logs
+# "<name> <arguments>" to ~/calls.log and changes nothing outside the sandbox.
+#   FAKE_FAIL     regex; a call that matches it exits 1
+#   FAKE_CHOICE   what `gum choose` and `gum input` answer
+#   FAKE_CONFIRM  exit status of `gum confirm` (default 1, "No")
+#                 `sudo pacman` goes on to the pacman stand-in
+#   ~/installed   packages pacman reports as installed, one per line
+
+name=${0##*/}
+call="$name $*"
+echo "$call" >>"$HOME/calls.log"
+[[ -n ${FAKE_FAIL:-} && $call =~ $FAKE_FAIL ]] && exit 1
+
+case "$name" in
+sudo)
+  # `echo value | sudo tee file`: keep the value, so a test can check it.
+  [[ $1 == tee ]] && sed 's/^/stdin: /' >>"$HOME/calls.log"
+  [[ $1 == pacman ]] && exec pacman "${@:2}"
+  ;;
+pacman)
+  case "$1" in
+  -Q | -Qi | -Qq)
+    shift
+    # With no names, tests that need a package list replace this command.
+    for pkg in "$@"; do grep -qxF -- "$pkg" "$HOME/installed" 2>/dev/null || exit 1; done
+    ;;
+  -S)
+    for pkg in "${@:2}"; do [[ $pkg == -* ]] || echo "$pkg" >>"$HOME/installed"; done
+    ;;
+  esac
+  ;;
+paru)
+  if [[ $1 == -S ]]; then
+    for pkg in "${@:2}"; do [[ $pkg == -* ]] || echo "$pkg" >>"$HOME/installed"; done
+  fi
+  ;;
+herdr)
+  [[ $1 == plugin && $2 == list ]] &&
+    echo "dhms.agent-toasts enabled [local:$HOME/.dhmsDots/herdr/.config/herdr/plugins/agent-toasts]"
+  ;;
+gum)
+  case "$1" in
+  choose | input) printf '%s\n' "${FAKE_CHOICE:-}" ;;
+  confirm) exit "${FAKE_CONFIRM:-1}" ;;
+  log | style) echo "${@: -1}" ;;
+  esac
+  ;;
+esac
+exit 0

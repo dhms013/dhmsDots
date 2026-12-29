@@ -8,7 +8,7 @@ for pkg in "$@"; do
     gum log --level error "$pkg is not installed"
   else
     echo "$pkg is present..."
-    paru -Qi $pkg | bat
+    paru -Qi "$pkg" | bat
   fi
 done
 

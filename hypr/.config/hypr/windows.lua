@@ -128,6 +128,13 @@ hl.window_rule({
 	tag = "+terminal",
 })
 
+-- Keep the screen awake while a long job runs (dhms-update sets this tag)
+hl.window_rule({
+	name = "noidle",
+	match = { tag = "noidle" },
+	idle_inhibit = "always",
+})
+
 -- Satty Screenshot Tool
 hl.window_rule({
 	name = "satty",

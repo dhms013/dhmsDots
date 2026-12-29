@@ -19,6 +19,10 @@ downgrade
 eza
 expac
 fastfetch
+fcitx5
+fcitx5-gtk
+fcitx5-mozc
+fcitx5-qt
 fd
 foot
 fzf
@@ -28,6 +32,7 @@ gopass
 gpu-screen-recorder
 grim
 gum
+helium-browser-bin
 herdr
 hypridle
 hyprland-preview-share-picker-git
