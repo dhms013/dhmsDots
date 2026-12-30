@@ -33,6 +33,11 @@ editing:
   and package its hook gates on exists: hooks adapted from another distro can
   name missing ones and exit 0 silently.
 - Replace only an app's default theme. Leave one the user picked.
+- Colors passed through environment variables reach a program only when it starts.
+  Hyprland, systemd, Herdr and open terminals each keep their own old copy, so
+  a theme switch cannot update them. Read the theme file at call time instead, as
+  `bin/gum` does for every gum call. To test it, run the command with the
+  environment of an older process (`/proc/<pid>/environ`).
 - Before promising live recoloring, find out how the app rereads its theme:
   file watcher, signal, IPC, or only at startup. Two interfaces of one app can
   differ. The Hermes TUI repaints when its skin file changes; the classic CLI

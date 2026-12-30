@@ -56,7 +56,9 @@ reload` (or `theme-set`, which reloads).
 directory, so a generated `hyprland.lua` is required when present;
 `theme-template` renders it from
 [`themed/hyprland.lua.tpl`](../../../themes/.config/themes/themed/hyprland.lua.tpl).
-`envs.lua` loads the generated `gum_env.lua` only if that file exists.
+`envs.lua` loads the generated `gum_env.lua` only if that file exists. Programs
+keep the values they started with, so [`bin/gum`](../../../bin/gum) reads the file
+again on every call.
 `hypr/.config/hypr/shaders/` is gitignored space for generated shaders; none are
 shipped here. Edit templates or theme sources, never generated output.
 

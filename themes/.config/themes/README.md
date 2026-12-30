@@ -34,7 +34,7 @@ files rendered from templates).
 | ghostty | `~/.config/ghostty/config` sets `config-file` to `current/theme/ghostty.conf` |
 | kitty | `~/.config/kitty/kitty.conf` includes `current/theme/kitty.conf` |
 | hypr | `hyprland.lua` loads `current/theme/hyprland.lua` on `hyprctl reload`; previews set colors over IPC |
-| gum | `envs.lua` loads `current/theme/gum_env.lua` |
+| gum | `bin/gum` reads `current/theme/gum_env.lua` on every call; `envs.lua` also exports it at login |
 | nvim | `lua/plugins/theme.lua` -> `~/.cache/dhms/nvim-live/neovim.lua`, copied from `current/theme/neovim.lua` |
 | shell | `Commons/Colors.qml` reads `current/theme/colors.toml` and `shell.toml`; `applyTheme` swaps them live |
 | starship | `~/.config/starship.toml` -> `current/theme/starship.toml` |
