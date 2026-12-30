@@ -27,7 +27,7 @@ dhms commands [--all|--json|--markdown|--check]
 ```
 
 `--json` fields: `route`, `binary`, `group`, `name`, `summary`, `args`, `examples`,
-`aliases`, `requires_sudo`, `hidden`, `filename_route`, `routes`. `--check` reports 136 commands.
+`aliases`, `requires_sudo`, `hidden`, `filename_route`, `routes`. `--check` reports 137 commands.
 
 ### Groups
 

@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# dhms:summary=Run gum with the colors of the current theme
+# dhms:args=<gum arguments...>
+# dhms:hidden=true
+
+# gum reads its colors from the environment, which a program only gets when it
+# starts: an open terminal or a Herdr pane would keep the theme it was opened
+# with. bin/ comes before /usr/bin on PATH, so every caller runs this instead.
+
+theme="$HOME/.config/themes/current/theme/gum_env.lua"
+line='^hl\.env\("([A-Z_]+)", "([^"]*)"\)'
+
+if [[ -r $theme ]]; then
+  while IFS= read -r text; do
+    [[ $text =~ $line ]] && export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+  done <"$theme"
+fi
+
+exec /usr/bin/gum "$@"
