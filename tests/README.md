@@ -88,6 +88,7 @@ tests/
 | `themes` | Every theme renders; bad names and URLs are refused |
 | `update` | `dhms-update` with local changes, conflicts and failures |
 | `vm` | Removing the Windows VM deletes its disk, but never without permission |
+| `wiki` | The generated wiki pages list every keybinding and command |
 
 ## Rules for agents
 

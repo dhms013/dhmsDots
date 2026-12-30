@@ -81,6 +81,7 @@ GROUP_DESCRIPTIONS[toggle]="Toggle dhms features"
 GROUP_DESCRIPTIONS[update]="dhms and system updates"
 GROUP_DESCRIPTIONS[vm]="Virtual machine management"
 GROUP_DESCRIPTIONS[weather]="Weather status"
+GROUP_DESCRIPTIONS[wiki]="GitHub wiki pages"
 
 join_words() {
   local separator="$1"

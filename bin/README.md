@@ -43,7 +43,7 @@ Groups come from script metadata, including hidden scripts. A script without a
 | `notification`, `osd`, `pkg`, `pkgadd`, `pkgdrop`, `plugin` | `notification send`, `osd`, `pkg install`, `pkg aur install`, `pkg update`, `pkgadd`, `pkgdrop`, `plugin add` |
 | `powerprofiles`, `reminder`, `restart`, `screenrecord`, `screenshot`, `setup` | `powerprofiles set`, hidden `reminder`, `restart quickshell`, `screenrecord`, `screenshot`, `setup dns` |
 | `shell`, `show`, `sudo`, `suspend`, `system`, `terminal` | `shell` IPC, hidden `show logo`, hidden `sudo keep`, `suspend`, `system update`, `terminal open` |
-| `test`, `theme`, `toggle`, `vm`, `weather` | `test`, `theme set`, `theme switcher`, `toggle bar`, `vm` (sudo), `weather location` |
+| `test`, `theme`, `toggle`, `vm`, `weather`, `wiki` | `test`, `theme set`, `theme switcher`, `toggle bar`, `vm` (sudo), `weather location`, `wiki generate` |
 
 ### Header metadata
 

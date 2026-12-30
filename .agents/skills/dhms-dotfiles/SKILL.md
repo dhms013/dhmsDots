@@ -36,6 +36,12 @@ those in `foot/`: [terminal-input.md](references/terminal-input.md).
 
 Run `bin/dhms commands --check` for dispatcher changes.
 
+The GitHub wiki is a separate git repo, not part of this checkout. After a
+change to a keybinding or a `dhms:` header, tell the user its Keybindings and
+Commands pages need `dhms wiki generate <wiki-dir>`; the other pages are written
+by hand and hold only what was really tested or is in use. Ask before cloning the
+wiki, and before every push: earlier permission does not carry over.
+
 For `pkg-update`, `dhms-update`, package sources and rebuilds:
 [package-updates.md](references/package-updates.md).
 

@@ -4,6 +4,8 @@
 ![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?style=flat&logo=wayland&logoColor=black)
 ![Shell](https://img.shields.io/badge/Shell-Bash-4EAA25?style=flat&logo=gnubash&logoColor=white)
 
+**[Read the wiki](https://github.com/dhms013/dhmsDots/wiki)** for installation, keybindings, customization and troubleshooting.
+
 Personal Hyprland **supplement** and post-install bootstrap for Arch Linux.
 This is my personal setup — not a distro, just my stuff.
 It exists so I can reinstall Arch + Hyprland and get my daily-driver setup back with one command.
