@@ -293,6 +293,19 @@ apply() {
   fi
 }
 
+# CPU temperature from the AMD (k10temp) or Intel (coretemp) sensor.
+cpu_temp() {
+  local h name milli
+  for h in /sys/class/hwmon/hwmon*; do
+    name=$(cat "$h/name" 2>/dev/null) || continue
+    [[ $name == k10temp || $name == coretemp ]] || continue
+    milli=$(cat "$h/temp1_input" 2>/dev/null) || continue
+    printf '%d°C\n' "$((milli / 1000))"
+    return
+  done
+  echo n/a
+}
+
 do_status() {
   if [[ $BACKEND == thinkpad ]]; then
     printf 'level: %s\nspeed: %s\n' "$(tp_level)" "$(tp_speed)"
@@ -304,6 +317,7 @@ do_status() {
     printf 'channel: %s\nmode: %s (%s)\npwm: %s/255\nspeed: %s\n' \
       "$FAN_PWM" "$mode" "$(mode_label "$mode")" "$duty" "${rpm:-n/a}"
   fi
+  printf 'cpu: %s\n' "$(cpu_temp)"
 }
 
 # Read-only provider transport: label<TAB>CLI argument<TAB>active argument.
