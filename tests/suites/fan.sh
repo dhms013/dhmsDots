@@ -9,6 +9,7 @@ test_thinkpad_status() {
   out=$(run dhms-fan status) || fail "$out"
   grep -qxE 'level: (auto|disengaged|full-speed|[0-7])' <<<"$out" || fail "no fan level: $out"
   grep -qxE 'speed: [0-9]+' <<<"$out" || fail "no fan speed: $out"
+  grep -qxE 'cpu: ([0-9]+°C|n/a)' <<<"$out" || fail "no CPU temperature: $out"
   assert_contains "$(run dhms-fan options)" $'Disengaged\tdisengaged\t' "menu rows"
 }
 
@@ -25,6 +26,7 @@ test_motherboard_status() {
   sandbox
   out=$(run dhms-fan status) || fail "$out"
   [[ $out =~ pwm:\ [0-9]+/255 ]] || fail "unexpected status: $out"
+  grep -qxE 'cpu: ([0-9]+°C|n/a)' <<<"$out" || fail "no CPU temperature: $out"
   if [[ $(cat "$SYS/class/dmi/id/board_name") == "B650M Pro RS" ]]; then
     assert_contains "$out" "channel: pwm2" "this board has the CPU fan on pwm2, and the water pump on pwm1"
   fi
