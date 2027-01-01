@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "ImagePickerModel.js" as ImagePickerModel
 import QtQuick
 import QtQuick.Effects
@@ -15,7 +16,7 @@ Item {
     property string stateHome: Quickshell.env("HOME") + "/.local/state"
     // Newline-separated list of directories the picker scans. Mirrors the old
     // quickshell: theme-bundled backgrounds plus the personal collection.
-    property string imageDirs: Quickshell.env("DHMS_IMAGE_SELECTOR_DIRS") || Quickshell.env("DHMS_IMAGE_SELECTOR_DIR") || Quickshell.env("DHMS_STOCK_BACKGROUNDS_DIR") || (home + "/.config/themes/current/theme/backgrounds\n" + home + "/Pictures/backgrounds")
+    property string imageDirs: Quickshell.env("DHMS_IMAGE_SELECTOR_DIRS") || Quickshell.env("DHMS_IMAGE_SELECTOR_DIR") || Quickshell.env("DHMS_STOCK_BACKGROUNDS_DIR") || (Colors.home + "/.config/themes/current/theme/backgrounds\n" + Colors.home + "/Pictures/backgrounds")
     property string imageRows: ""
     property string loadedImageRows: ""
     property string selectionFile: Quickshell.env("DHMS_IMAGE_SELECTOR_SELECTION_FILE") || Quickshell.env("DHMS_BACKGROUND_SELECTION_FILE")
@@ -64,7 +65,7 @@ Item {
     // Stable path for the lazy.nvim theme spec — lazy's 2s reloader watches
     // this via the symlinked plugins/theme.lua and fires LazyReload on commit.
     // Hover previews use a separate highlight overlay.
-    readonly property string nvimLivePath: home + "/.cache/dhms/nvim-live/neovim.lua"
+    readonly property string nvimLivePath: Colors.home + "/.cache/dhms/nvim-live/neovim.lua"
     // Carried open() args while the committed-background symlink is resolved.
     property string pendingOpenDirs: ""
     property string pendingOpenRows: ""
@@ -140,7 +141,7 @@ Item {
             return ;
 
         if (previewMode === "theme") {
-            var theme = currentThemeName();
+            let theme = currentThemeName();
             if (!theme || theme === lastPreviewed)
                 return ;
 
@@ -224,7 +225,7 @@ Item {
             return ;
 
         var index = selectedIndex;
-        for (var i = 0; i < count; i++) {
+        for (let i = 0; i < count; i++) {
             index = (index + direction + count) % count;
             if (itemMatches(index)) {
                 select(index);
@@ -236,7 +237,7 @@ Item {
     function updateFilter(nextFilterText) {
         filterText = nextFilterText;
         if (!itemMatches(selectedIndex)) {
-            var first = ImagePickerModel.nextSelectedIndexForFilter(imageArray, selectedIndex, filterText);
+            let first = ImagePickerModel.nextSelectedIndexForFilter(imageArray, selectedIndex, filterText);
             if (first >= 0)
                 selectedIndex = first;
 
@@ -357,8 +358,8 @@ Item {
             return ;
         }
         if (imageRows) {
-            var rowsToLoad = imageRows;
-            var rowsSerial = requestSerial;
+            let rowsToLoad = imageRows;
+            let rowsSerial = requestSerial;
             imageArray = [];
             selectedIndex = 0;
             imagesLoaded = true;
@@ -439,7 +440,7 @@ Item {
             // list.sh emits symlink-prefixed paths (find -L keeps the dir prefix),
             // so match with single readlink — readlink -f would physicalize through
             // ~/.config/themes and never equal a scanned row.
-            var commitLink = Util.shellQuote(home + "/.config/themes/current/background");
+            let commitLink = Util.shellQuote(Colors.home + "/.config/themes/current/background");
             resolveCommitProc.command = ["bash", "-c", "p=$(readlink " + commitLink + " 2>/dev/null); " + "[[ -n $p ]] || p=$(readlink -f " + commitLink + " 2>/dev/null); " + "printf '%s\\n' \"$p\""];
             resolveCommitProc.running = true;
             return ;
@@ -481,7 +482,7 @@ Item {
 
         console.info("ImagePicker applying selection:", path);
         var quoted = Util.shellQuote(path);
-        var link = Util.shellQuote(home + "/.config/themes/current/background");
+        var link = Util.shellQuote(Colors.home + "/.config/themes/current/background");
         externalApplyProc.command = ["bash", "-c", "ln -nsf " + quoted + " " + link + " && dhms-shell background setInstant " + quoted];
         externalApplyProc.running = true;
     }
@@ -502,7 +503,7 @@ Item {
     // previous preview has already written the file.
     Component.onCompleted: {
         queuePreview(["dhms-theme-live", "recover"]);
-        var committed = home + "/.config/themes/current/theme/neovim.lua";
+        var committed = Colors.home + "/.config/themes/current/theme/neovim.lua";
         // Quickshell has no synchronous file-station API, so the existence
         // test folds into the bash job: the guarded cp is idempotent — a
         // no-op once set_theme or a previous preview wrote the live file.
@@ -854,7 +855,7 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: item.selected ? root.applySelected() : root.select(index)
+                            onClicked: item.selected ? root.applySelected() : root.select(item.index)
                         }
 
                     }

@@ -15,6 +15,8 @@ cd "$repo" || exit 1
 
 # qmllint from qt5-declarative rejects current QML syntax; only trust Qt 6's.
 qmllint_bin=/usr/lib/qt6/bin/qmllint
+# Quickshell's QML modules live here; qmllint does not search this by default.
+qmllint_qt6_qmldir=/usr/lib/qt6/qml
 qml_timeout=15
 
 failed=0
@@ -79,16 +81,23 @@ lint_lua() {
   fi
 }
 
-# Quickshell's qs.* imports are unresolvable outside the running shell, so
-# import warnings are expected; qmllint only exits non-zero on syntax errors.
+# Quickshell's qs.* imports live in the shell tree, not in a QML module path.
+# Point qmllint at a directory holding qs -> the shell tree so they resolve;
+# without them some files (network Panel.qml) make qmllint spin forever.
+# .qmllint.ini in the repo root holds the check suppressions this codebase
+# needs; --max-warnings=0 keeps a clean run enforced.
 lint_qml() {
-  local file="$1" out status
+  local file="$1" out status qml_root
   if [[ ! -x $qmllint_bin ]]; then
     skip "$file" "Qt 6 qmllint not installed"
     return
   fi
-  out=$(timeout "$qml_timeout" "$qmllint_bin" "$file" 2>&1)
+  qml_root=$(mktemp -d)
+  ln -s "$repo/shell/.config/shell" "$qml_root/qs"
+  out=$(timeout "$qml_timeout" "$qmllint_bin" -I "$qmllint_qt6_qmldir" -I "$qml_root" \
+    --max-warnings=0 "$file" 2>&1)
   status=$?
+  rm -rf "$qml_root"
   if (( status == 0 )); then
     pass "$file" "qmllint"
   elif (( status == 124 )); then

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC
 import qs.Commons
@@ -64,7 +65,7 @@ Item {
     return (o && typeof o === "object" && o.description) ? String(o.description) : ""
   }
   function currentLabel() {
-    for (var i = 0; i < options.length; i++) {
+    for (let i = 0; i < options.length; i++) {
       if (optionValue(options[i]) === value) return optionLabel(options[i])
     }
     return value
@@ -75,9 +76,9 @@ Item {
     var q = searchField.text.toLowerCase()
     if (!q) { filtered = options; return }
     var out = []
-    for (var i = 0; i < options.length; i++) {
-      var lbl = optionLabel(options[i]).toLowerCase()
-      var desc = optionDescription(options[i]).toLowerCase()
+    for (let i = 0; i < options.length; i++) {
+      let lbl = optionLabel(options[i]).toLowerCase()
+      let desc = optionDescription(options[i]).toLowerCase()
       if (lbl.indexOf(q) !== -1 || desc.indexOf(q) !== -1) out.push(options[i])
     }
     filtered = out
@@ -295,6 +296,7 @@ Item {
               }
 
               delegate: Rectangle {
+                  id: rectangleOwner
                 required property var modelData
                 required property int index
                 width: resultList.width
@@ -313,8 +315,8 @@ Item {
                   spacing: Style.spacing.xxs
 
                   Text {
-                    text: root.optionLabel(modelData)
-                    color: index === resultList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
+                    text: root.optionLabel(rectangleOwner.modelData)
+                    color: rectangleOwner.index === resultList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.body
                     elide: Text.ElideRight
@@ -322,7 +324,7 @@ Item {
                   }
                   Text {
                     visible: text !== ""
-                    text: root.optionDescription(modelData)
+                    text: root.optionDescription(rectangleOwner.modelData)
                     color: Qt.darker(root.foreground, 1.5)
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.caption

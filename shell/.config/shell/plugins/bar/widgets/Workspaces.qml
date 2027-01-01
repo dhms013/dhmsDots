@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Hyprland
@@ -12,7 +13,7 @@ BarWidget {
 
     function workspaceById(id) {
         var values = Hyprland.workspaces.values;
-        for (var i = 0; i < values.length; i++) {
+        for (let i = 0; i < values.length; i++) {
             if (values[i].id === id)
                 return values[i];
 
@@ -23,8 +24,8 @@ BarWidget {
     function workspaceIds() {
         var ids = [1, 2, 3, 4, 5];
         var values = Hyprland.workspaces.values;
-        for (var i = 0; i < values.length; i++) {
-            var id = values[i].id;
+        for (let i = 0; i < values.length; i++) {
+            let id = values[i].id;
             if (id > 0 && id <= 10 && ids.indexOf(id) === -1)
                 ids.push(id);
 
@@ -59,6 +60,7 @@ BarWidget {
             model: root.workspaceIds()
 
             WidgetButton {
+                id: widgetButtonOwner
                 required property int modelData
                 readonly property var workspace: root.workspaceById(modelData)
                 readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
@@ -82,7 +84,7 @@ BarWidget {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 2
-                    width: focused ? parent.labelWidth + 6 : 0
+                    width: widgetButtonOwner.focused ? parent.labelWidth + 6 : 0
                     height: 0.85
                     radius: 99
                     color: Colors.accent

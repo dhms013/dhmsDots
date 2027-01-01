@@ -73,6 +73,41 @@ not remove the cost of spawned commands.
   checks; `pacman -Q` can cost more than the status query.
 - A stowed config links into the checkout, so saved edits reach the live
   desktop. Finish related edits in one go.
+- `bin/dhms-lint` runs qmllint with `-I /usr/lib/qt6/qml` (Quickshell modules)
+  plus a temp import root where `qs` points at the shell tree; without the
+  latter some files (network `Panel.qml`) make qmllint spin at 100% CPU until
+  the timeout. Do not chase that by renaming or restructuring the file.
+- The QML run must stay warning-free: `--max-warnings=0`, with
+  `.qmllint.ini` in the repo root disabling the checks Quickshell QML cannot
+  satisfy (unqualified scope-chain access, missing-property on dynamic
+  objects, qmllint bugs: qmldir `import` lines like Quickshell.Hyprland,
+  engine-only PanelWindow, some typeinfo exports). New warnings therefore
+  fail `dhms test`. One-construct suppressions use
+  `// qmllint disable <tag>` / `enable` pairs with the bracket tag name
+  (`syntax`, `property-override`, ...); a comment that merely starts with
+  "qmllint" is parsed as a directive and errors.
+- `pragma ComponentBehavior: Bound` is file-wide and goes at the very top of
+  the file, before imports — inside a component body it is a syntax error.
+  It binds every inner component in the file, so delegates then lose model
+  context (`modelData`/`index` need `required property` instead). Only add
+  it to files whose delegates already use required properties.
+- When converting `var` to `let`/`const` in loops: a C-style `for` counter
+  is reassigned by the increment clause, so it must be `let`, never `const`
+  (runtime TypeError). `for (const x in obj)` is fine — the loop does not
+  assign the binding.
+- The running shell hot-reloads on QML file changes: a broken edit kills the
+  live config load ("Failed to load configuration"), and the live test suite
+  catches it in the shell log. Revert or finish an edit before walking away,
+  and restart (`dhms restart quickshell`) after temporary experiments.
+- **Typed contracts, not opaque bags:** bar-widget-facing members live on
+  `Commons/BarSurface.qml` (Bar.qml's root extends it; internals-backed
+  functions are `*Fn` hook closures Bar.qml assigns, so the contract stays
+  callable without leaking internals); Style/Colors token groups are typed
+  inline components (`SpacingGroup`, `FontGroup`, ...), never
+  `property QtObject` bags. `tests/suites/qml.sh` guards both (member reads
+  must resolve, hooks must be assigned, the ini must disable exactly the
+  five documented checks) — adding a bar member or a group token means
+  extending the type, and the suite fails until you do.
 
 ## 4. Verify live and report
 

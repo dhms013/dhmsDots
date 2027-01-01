@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -38,7 +39,7 @@ PanelWindow {
   id: root
 
   required property Item anchorItem
-  required property QtObject bar
+  required property BarSurface bar
   property var owner: null
   property int margin: Style.gapsOut
   property int padding: Style.spacing.popupPadding
@@ -60,7 +61,9 @@ PanelWindow {
   // mapped and child items have completed layout.
   property Item focusTarget: null
 
+  // qmllint disable property-override
   default property alias contentItem: contentHolder.children
+  // qmllint enable property-override
 
   readonly property var coordinatorKey: owner || root
   readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
@@ -132,8 +135,8 @@ PanelWindow {
   // actually reactive — mapToItem on its own is a one-shot.
   TransformWatcher {
     id: anchorWatcher
-    a: anchorWindow ? anchorWindow.contentItem : null
-    b: anchorItem
+    a: root.anchorWindow ? root.anchorWindow.contentItem : null
+    b: root.anchorItem
   }
 
   // Anchor item's position within the bar's content surface. For a
@@ -142,7 +145,9 @@ PanelWindow {
   // from vertical centering of the widget row), which is why `cardOrigin`
   // below uses `barH` for the perpendicular axis instead of this y.
   readonly property point anchorScreenPos: {
-    anchorWatcher.transform  // reactive dependency
+    // qmllint disable confusing-expression-statement
+    anchorWatcher.transform // reactive dependency: re-runs when the anchor moves
+    // qmllint enable confusing-expression-statement
     if (!anchorItem || !anchorWindow) return Qt.point(0, 0)
     return anchorItem.mapToItem(anchorWindow.contentItem, 0, 0)
   }
@@ -303,11 +308,11 @@ PanelWindow {
       if (!root.anchorWindow || !root.anchorWindow.contentItem || !root.bar || !root.bar.clickTargets) return null
       var p = barPoint(px, py)
       var targets = root.bar.clickTargets
-      for (var i = targets.length - 1; i >= 0; i--) {
-        var target = targets[i]
+      for (let i = targets.length - 1; i >= 0; i--) {
+        let target = targets[i]
         if (!target || !target.triggerPress || target.visible === false || target.opacity === 0 || !target.mapToItem) continue
         if (root.bar.targetBelongsToWindow && !root.bar.targetBelongsToWindow(target, root.anchorWindow)) continue
-        var pos = root.anchorWindow.itemPosition(target)
+        let pos = root.anchorWindow.itemPosition(target)
         if (p.x >= pos.x && p.x <= pos.x + target.width && p.y >= pos.y && p.y <= pos.y + target.height) return target
       }
       return null

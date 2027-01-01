@@ -86,3 +86,16 @@ test_migrations_do_not_prompt() {
   out=$(grep -nE '^[^#]*\b(gum (confirm|choose|input)|read -r?p)\b' "$REPO"/packages/migrations/*.sh)
   assert_eq "$out" "" "migrations run unattended"
 }
+
+# The fan migration is board-gated and must stay non-fatal where the module
+# or the PWM is absent. The sandbox cannot fake DMI, so guard its shape here;
+# test_all_migrations_run_on_an_empty_home covers that it runs.
+test_fan_migration_is_board_gated_and_nonfatal() {
+  local f="$REPO/packages/migrations/1798734751.sh"
+  [[ -f $f ]] || fail "the fan migration (1798734751.sh) is missing"
+  grep -q 'B650M Pro RS' "$f" || fail "the fan migration does not gate on the board name"
+  grep -q 'etc/modules-load.d/dhms-fan.conf' "$f" || fail "the fan migration does not write the modules-load drop-in"
+  grep -q 'nct6775' "$f" || fail "the fan migration does not name the nct6775 module"
+  grep -q 'backup=' "$f" || fail "the fan migration does not back up an existing drop-in"
+  grep -q 'Warning' "$f" || fail "the fan migration does not warn instead of failing when no PWM appears"
+}

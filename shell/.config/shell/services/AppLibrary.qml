@@ -82,7 +82,7 @@ Item {
   function appIds() {
     var values = DesktopEntries.applications.values || []
     var ids = []
-    for (var i = 0; i < values.length; i++) ids.push(String(values[i].id || ""))
+    for (let i = 0; i < values.length; i++) ids.push(String(values[i].id || ""))
     return ids.sort().join("\n")
   }
 
@@ -107,8 +107,8 @@ Item {
 
     var lines = String(hidesFile.text() || "").split(/\n/)
     var next = []
-    for (var i = 0; i < lines.length; i++) {
-      var line = root.normalizeDesktopId(lines[i])
+    for (let i = 0; i < lines.length; i++) {
+      let line = root.normalizeDesktopId(lines[i])
       if (line.length > 0 && line !== id) next.push(line)
     }
     next.push(id)
@@ -130,8 +130,8 @@ Item {
   function loadConfiguredHides(rawText) {
     var next = ({})
     var lines = String(rawText || "").split(/\n/)
-    for (var i = 0; i < lines.length; i++) {
-      var id = root.normalizeDesktopId(lines[i])
+    for (let i = 0; i < lines.length; i++) {
+      let id = root.normalizeDesktopId(lines[i])
       if (id.length > 0) next[id] = true
     }
     root.configuredHiddenEntryIds = next
@@ -141,8 +141,8 @@ Item {
   function loadDesktopHiddenEntries(rawText) {
     var next = ({})
     var lines = String(rawText || "").split(/\n/)
-    for (var i = 0; i < lines.length; i++) {
-      var id = root.normalizeDesktopId(lines[i])
+    for (let i = 0; i < lines.length; i++) {
+      let id = root.normalizeDesktopId(lines[i])
       if (id.length > 0) next[id] = true
     }
     root.desktopHiddenEntryIds = next

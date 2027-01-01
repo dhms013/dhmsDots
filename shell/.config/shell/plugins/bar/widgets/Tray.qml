@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Quickshell
 import QtQuick
 import QtQuick.Controls
@@ -88,7 +89,7 @@ BarWidget {
     // live child opener references.
     var openers = submenuStack
     submenuStack = []
-    for (var i = openers.length - 1; i >= 0; i--) openers[i].opener.destroy()
+    for (let i = openers.length - 1; i >= 0; i--) openers[i].opener.destroy()
   }
 
   function enterSubmenu(entry, title) {
@@ -125,7 +126,7 @@ BarWidget {
     }
 
     if (!item.menu) {
-      var point = anchorItem.QsWindow.contentItem.mapFromItem(anchorItem, mouse.x, mouse.y)
+      let point = anchorItem.QsWindow.contentItem.mapFromItem(anchorItem, mouse.x, mouse.y)
       item.display(anchorItem.QsWindow.window, point.x, point.y)
       return
     }
@@ -176,8 +177,8 @@ BarWidget {
   function bucket(category) {
     var values = SystemTray.items.values
     var result = []
-    for (var i = 0; i < values.length; i++) {
-      var item = values[i]
+    for (let i = 0; i < values.length; i++) {
+      let item = values[i]
       if (item.status === Status.Passive) continue
       if (ownedBydhms(item)) continue
       if (category === "all") {
@@ -201,7 +202,7 @@ BarWidget {
     if (idx !== -1) p.splice(idx, 1)
     else {
       p.push(iid)
-      var hi = h.indexOf(iid)
+      let hi = h.indexOf(iid)
       if (hi !== -1) h.splice(hi, 1)
     }
     persistTrayState(p, h)
@@ -213,7 +214,7 @@ BarWidget {
     if (idx !== -1) h.splice(idx, 1)
     else {
       h.push(iid)
-      var pi = p.indexOf(iid)
+      let pi = p.indexOf(iid)
       if (pi !== -1) p.splice(pi, 1)
     }
     persistTrayState(p, h)
@@ -833,7 +834,7 @@ BarWidget {
       acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar) root.bar.showTooltip(trayItemRoot, root.trayTooltip(modelData))
+      onEntered: if (root.bar) root.bar.showTooltip(trayItemRoot, root.trayTooltip(trayItemRoot.modelData))
       onExited: if (root.bar) root.bar.hideTooltip(trayItemRoot)
       onPressed: function(mouse) {
         if (mouse.button === Qt.RightButton) {

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
@@ -57,7 +58,7 @@ Item {
     return (o && typeof o === "object") ? String(o.label) : String(o)
   }
   function currentLabel() {
-    for (var i = 0; i < options.length; i++) {
+    for (let i = 0; i < options.length; i++) {
       if (optionValue(options[i]) === value) return optionLabel(options[i])
     }
     return value
@@ -191,7 +192,7 @@ Item {
           currentIndex: -1
 
           function indexOfValue(v) {
-            for (var i = 0; i < root.options.length; i++)
+            for (let i = 0; i < root.options.length; i++)
               if (root.optionValue(root.options[i]) === v) return i
             return -1
           }
@@ -205,6 +206,7 @@ Item {
           }
 
           delegate: Rectangle {
+              id: rectangleOwner
             required property var modelData
             required property int index
             width: optionList.width
@@ -219,8 +221,8 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               anchors.leftMargin: Style.spacing.controlPaddingX
               anchors.rightMargin: Style.spacing.controlPaddingX
-              text: root.optionLabel(modelData)
-              color: index === optionList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
+              text: root.optionLabel(rectangleOwner.modelData)
+              color: rectangleOwner.index === optionList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
               elide: Text.ElideRight

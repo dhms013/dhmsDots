@@ -58,14 +58,14 @@ BarIndicator {
         interval: 10000
         running: true
         repeat: true
-        onTriggered: refresh()
+        onTriggered: root.refresh()
     }
 
     Timer {
         id: probeRestart
 
         interval: 600
-        onTriggered: refresh()
+        onTriggered: root.refresh()
     }
 
 }

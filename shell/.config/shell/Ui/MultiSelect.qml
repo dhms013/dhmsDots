@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Window
@@ -78,7 +79,7 @@ Item {
   function arrayFrom(v) {
     if (!v || typeof v.length !== "number" || typeof v === "string") return []
     var out = []
-    for (var i = 0; i < v.length; i++) out.push(v[i])
+    for (let i = 0; i < v.length; i++) out.push(v[i])
     return out
   }
 
@@ -86,8 +87,8 @@ Item {
     var out = []
     var src = arrayFrom(arr)
     var seen = ({})
-    for (var i = 0; i < src.length; i++) {
-      var n = normalizeOption(src[i])
+    for (let i = 0; i < src.length; i++) {
+      let n = normalizeOption(src[i])
       if (!n.value) continue
       if (seen[n.value]) continue
       seen[n.value] = true
@@ -99,7 +100,7 @@ Item {
   function valueSet() {
     var set = ({})
     var arr = arrayFrom(values)
-    for (var i = 0; i < arr.length; i++) set[String(arr[i])] = true
+    for (let i = 0; i < arr.length; i++) set[String(arr[i])] = true
     return set
   }
 
@@ -123,9 +124,9 @@ Item {
     if (arr.length === 0) return ""
     var labels = []
     var byValue = ({})
-    for (var i = 0; i < resolvedOptions.length; i++)
+    for (let i = 0; i < resolvedOptions.length; i++)
       byValue[resolvedOptions[i].value] = resolvedOptions[i].label
-    for (var j = 0; j < arr.length; j++)
+    for (let j = 0; j < arr.length; j++)
       labels.push(byValue[String(arr[j])] || String(arr[j]))
     if (labels.length <= 3) return labels.join(", ")
     return arr.length + " selected"
@@ -136,8 +137,8 @@ Item {
     var q = searchField.text.toLowerCase()
     if (!q) { filtered = resolvedOptions; return }
     var out = []
-    for (var i = 0; i < resolvedOptions.length; i++) {
-      var o = resolvedOptions[i]
+    for (let i = 0; i < resolvedOptions.length; i++) {
+      let o = resolvedOptions[i]
       if (o.label.toLowerCase().indexOf(q) !== -1
           || o.description.toLowerCase().indexOf(q) !== -1
           || o.value.toLowerCase().indexOf(q) !== -1) out.push(o)
@@ -160,7 +161,7 @@ Item {
     if (raw === "") return { options: [], error: "" }
     if (raw.charAt(0) === "[") {
       try {
-        var parsed = JSON.parse(raw)
+        let parsed = JSON.parse(raw)
         return { options: parsed, error: "" }
       } catch (e) {
         return { options: [], error: "Options command emitted invalid JSON" }
@@ -168,8 +169,8 @@ Item {
     }
     var out = []
     var lines = raw.split(/\r?\n/)
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].trim()
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trim()
       if (line !== "") out.push(line)
     }
     return { options: out, error: "" }
@@ -229,8 +230,8 @@ Item {
           root.optionsError = result.error
           root.resolvedOptions = root.normalizeAll(root.options)
         } else {
-          var combined = root.arrayFrom(root.options)
-          for (var j = 0; j < result.options.length; j++) combined.push(result.options[j])
+          let combined = root.arrayFrom(root.options)
+          for (let j = 0; j < result.options.length; j++) combined.push(result.options[j])
           root.resolvedOptions = root.normalizeAll(combined)
         }
         root.recomputeFiltered()
@@ -533,6 +534,7 @@ Item {
               }
 
               delegate: Rectangle {
+                  id: rectangleOwner
                 required property var modelData
                 required property int index
 
@@ -559,14 +561,14 @@ Item {
                     height: Style.space(16)
                     radius: Math.max(2, Style.cornerRadius / 2)
                     anchors.verticalCenter: parent.verticalCenter
-                    color: selected ? Style.selectedFillFor(root.foreground, root.accent) : "transparent"
-                    borderSpec: selected
+                    color: rectangleOwner.selected ? Style.selectedFillFor(root.foreground, root.accent) : "transparent"
+                    borderSpec: rectangleOwner.selected
                       ? Border.controlSpec("selected", root.foreground, root.accent)
                       : Border.controlSpec("normal", root.foreground, root.accent)
 
                     Text {
                       anchors.centerIn: parent
-                      visible: selected
+                      visible: rectangleOwner.selected
                       text: "✓"
                       color: Style.selectedStateColor(root.foreground, root.accent)
                       font.family: root.fontFamily
@@ -581,8 +583,8 @@ Item {
                     spacing: Style.spacing.xxs
 
                     Text {
-                      text: modelData.label
-                      color: index === resultList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
+                      text: rectangleOwner.modelData.label
+                      color: rectangleOwner.index === resultList.currentIndex ? Style.hoverStateColor(root.foreground, root.accent) : root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.body
                       elide: Text.ElideRight
@@ -590,7 +592,7 @@ Item {
                     }
                     Text {
                       visible: text !== ""
-                      text: modelData.description
+                      text: rectangleOwner.modelData.description
                       color: Qt.darker(root.foreground, 1.5)
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
@@ -605,7 +607,7 @@ Item {
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
                   onPositionChanged: resultList.currentIndex = parent.index
-                  onClicked: root.toggleValue(modelData.value)
+                  onClicked: root.toggleValue(rectangleOwner.modelData.value)
                 }
               }
             }

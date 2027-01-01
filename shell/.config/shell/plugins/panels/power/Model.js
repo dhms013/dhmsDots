@@ -89,6 +89,12 @@ function modeLabel(device, onBattery, states) {
   return "Charging"
 }
 
+function noBatteryIcon() {
+  // Machines without a battery still get the power widget (profiles work
+  // without one); this glyph marks the absent-battery state.
+  return "󰚥"
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     clampIndex: clampIndex,
@@ -99,6 +105,7 @@ if (typeof module !== "undefined") {
     batteryFraction: batteryFraction,
     chargeThresholdActive: chargeThresholdActive,
     batteryIcon: batteryIcon,
+    noBatteryIcon: noBatteryIcon,
     modeLabel: modeLabel
   }
 }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -76,7 +77,7 @@ Item {
     root.filteredEmojis = out
 
     displayModel.clear()
-    for (var j = 0; j < out.length; j++) {
+    for (let j = 0; j < out.length; j++) {
       displayModel.append({ emoji: out[j].e, index: j })
     }
 
@@ -276,6 +277,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: Rectangle {
+                id: rectangleOwner
               required property int index
               required property string emoji
 
@@ -302,12 +304,12 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onContainsMouseChanged: if (containsMouse) {
                   root.cursorActive = true
-                  root.selectedIndex = index
+                  root.selectedIndex = rectangleOwner.index
                 }
                 onClicked: {
                   root.cursorActive = true
-                  root.selectedIndex = index
-                  root.activateIndex(index)
+                  root.selectedIndex = rectangleOwner.index
+                  root.activateIndex(rectangleOwner.index)
                 }
               }
             }

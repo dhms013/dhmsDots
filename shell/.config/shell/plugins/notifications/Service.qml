@@ -95,8 +95,8 @@ Item {
   //
   // Aliased as a property so consumers outside this Item's id scope can bind
   // to it. QML ids aren't visible to external consumers without the alias.
-  property alias popupModel: popupModel
-  ListModel { id: popupModel }
+  property alias popupModel: popupListModel
+  ListModel { id: popupListModel }
 
   // How many notifications the history directory keeps, and therefore how
   // many `showHistory` can replay.
@@ -260,8 +260,8 @@ Item {
       service.refreshPopup(notification, snapshot.originalId, snapshot.timestamp)
     }
 
-    for (var i = 0; i < updateSignals.length; i++) {
-      var signal = notification[updateSignals[i]]
+    for (let i = 0; i < updateSignals.length; i++) {
+      let signal = notification[updateSignals[i]]
       if (signal && typeof signal.connect === "function") signal.connect(refresh)
     }
   }
@@ -280,11 +280,11 @@ Item {
     }
 
     var roles = NotificationLogic.popupRoles()
-    for (var i = 0; i < popupModel.count; i++) {
-      var row = popupModel.get(i)
+    for (let i = 0; i < popupModel.count; i++) {
+      let row = popupModel.get(i)
       if (!row || row.originalId !== originalId || row.timestamp !== timestamp) continue
       if (!NotificationLogic.popupRowChanged(row, updated)) return
-      for (var r = 0; r < roles.length; r++) popupModel.setProperty(i, roles[r], updated[roles[r]])
+      for (let r = 0; r < roles.length; r++) popupModel.setProperty(i, roles[r], updated[roles[r]])
       // The file name is the timestamp and id this popup was persisted under,
       // so the rewrite lands on the same file: a restart restores the version
       // last shown, and so does the copy that ends up in history.
@@ -312,8 +312,8 @@ Item {
   // already queued — deleting that path here would erase the replacement's
   // only file.
   function removePopupsByOriginalId(originalId, keepFileName) {
-    for (var i = popupModel.count - 1; i >= 0; i--) {
-      var row = popupModel.get(i)
+    for (let i = popupModel.count - 1; i >= 0; i--) {
+      let row = popupModel.get(i)
       if (!row || row.originalId !== originalId) continue
       // Not a replaces_id match — see isRestoredRow. Removing it here
       // would silently kill a restored critical alert on an unrelated ping.
@@ -387,8 +387,8 @@ Item {
     var invoked = false
     try {
       if (ref && ref.actions) {
-        for (var i = 0; i < ref.actions.length; i++) {
-          var action = ref.actions[i]
+        for (let i = 0; i < ref.actions.length; i++) {
+          let action = ref.actions[i]
           if (action && action.identifier === "default") {
             action.invoke()
             invoked = true
@@ -533,7 +533,7 @@ Item {
       imagesDir,
       NotificationLogic.serializePopup(persistable.entry, NotificationUrgency.Normal),
       NotificationLogic.popupFileName(snapshot)]
-    for (var i = 0; i < persistable.copies.length; i++)
+    for (let i = 0; i < persistable.copies.length; i++)
       command.push(persistable.copies[i].from, persistable.copies[i].to)
     enqueuePopupFileJob(command)
   }
@@ -602,7 +602,7 @@ Item {
       NotificationLogic.popupFileName(entry),
       NotificationLogic.serializePopup(persistable.entry, NotificationUrgency.Normal),
       imagesDir]
-    for (var i = 0; i < persistable.copies.length; i++)
+    for (let i = 0; i < persistable.copies.length; i++)
       command.push(persistable.copies[i].from, persistable.copies[i].to)
     enqueuePopupFileJob(command, done)
   }
@@ -676,8 +676,8 @@ Item {
   // rows point at the persisted copies, like the archived files they join.
   function liveRowsForReplay() {
     var rows = []
-    for (var i = 0; i < popupModel.count; i++) {
-      var row = popupModel.get(i)
+    for (let i = 0; i < popupModel.count; i++) {
+      let row = popupModel.get(i)
       if (!row || row.originalId < 0) continue
       rows.push(NotificationLogic.persistablePopup({
         id: row.id,
@@ -722,7 +722,7 @@ Item {
 
     clearPopups()
     // Rows arrive newest-first, and index 0 is the top of the toast stack.
-    for (var i = 0; i < rows.length; i++) {
+    for (let i = 0; i < rows.length; i++) {
       // Replayed rows are restored rows: their notification died with the
       // sender long ago, so they must never resolve to a live server object
       // that has since been handed their old id.
@@ -744,9 +744,9 @@ Item {
     var entries = NotificationLogic.parsePopupFiles(raw, NotificationUrgency.Normal)
     var now = Date.now()
     var live = []
-    for (var i = 0; i < entries.length; i++) {
-      var entry = entries[i]
-      var duration = durationFor(entry.urgency, entry.expireTimeout, entry.app, entry.appIcon)
+    for (let i = 0; i < entries.length; i++) {
+      let entry = entries[i]
+      let duration = durationFor(entry.urgency, entry.expireTimeout, entry.app, entry.appIcon)
       if (NotificationLogic.popupExpired(entry, duration, now)) {
         // It would have expired on screen had the shell kept running, so it
         // gets archived exactly like an expiry that happened while it did.
@@ -770,8 +770,8 @@ Item {
     if (live.length === 0) return
 
     Qt.callLater(function() {
-      for (var j = 0; j < live.length; j++) {
-        var restored = live[j]
+      for (let j = 0; j < live.length; j++) {
+        let restored = live[j]
         // A notification received while the restore was reading the dir can
         // already occupy this originalId with the same timestamp — then it
         // IS this entry, live with its own file, and must be left alone. A
@@ -779,9 +779,9 @@ Item {
         // cross-restart replaces_id and a new-generation id coincidence, so
         // show both: a briefly duplicated toast beats silently dropping a
         // restored critical alert.
-        var duplicate = false
-        for (var k = 0; k < popupModel.count; k++) {
-          var row = popupModel.get(k)
+        let duplicate = false
+        for (let k = 0; k < popupModel.count; k++) {
+          let row = popupModel.get(k)
           if (row && row.originalId === restored.originalId && row.timestamp === restored.timestamp) {
             duplicate = true
             break
@@ -938,8 +938,8 @@ Item {
       var needle = String(summary || "")
       if (!needle) return "none"
       var hit = false
-      for (var i = popupModel.count - 1; i >= 0; i--) {
-        var row = popupModel.get(i)
+      for (let i = popupModel.count - 1; i >= 0; i--) {
+        let row = popupModel.get(i)
         if (row && String(row.summary || "").indexOf(needle) !== -1) {
           service.dismissPopup(i)
           hit = true
