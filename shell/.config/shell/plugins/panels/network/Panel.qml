@@ -205,13 +205,25 @@ Panel {
     readonly property bool nativeLimited: Networking.connectivity === NetworkConnectivity.Limited
     property bool limitedSettled: false
     onNativeLimitedChanged: if (!nativeLimited) limitedSettled = false
-    readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity)
+    readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity, !!wiredDevice)
 
     Timer {
         id: limitedSettleTimer
         interval: Model.limitedSettleDelayMs(root.kind)
         running: root.nativeLimited
         onTriggered: root.limitedSettled = true
+    }
+
+    Timer {
+        id: limitedRecheck
+        interval: 2000
+        repeat: true
+        // A boot-time Limited can come from NM's check racing DHCP. Re-check
+        // while the settle window is still open so that reading clears before
+        // the restricted icon is ever shown.
+        running: root.nativeLimited && !root.limitedSettled
+            && root.connectivityChecksEnabled && root.kind !== "disconnected"
+        onTriggered: root.checkConnectivity()
     }
 
     Timer {

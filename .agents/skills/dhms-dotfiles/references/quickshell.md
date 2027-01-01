@@ -42,6 +42,12 @@ not remove the cost of spawned commands.
   succeeds: wait on `Networking.connectivity` while offline, retry every 30 s
   if it fails online, and keep the last state meanwhile. End the script's
   output with a status line so a failed check cannot read as "nothing found".
+- **Boot-time connectivity:** NetworkManager can report `Limited` on its first
+  boot-time check because it races DHCP, and keep that state until something
+  calls `Networking.checkConnectivity()`. In `panels/network`, re-check while
+  the settle window is still open (`limitedRecheck`) and only show the limited
+  icon once it survives; on a disconnected machine with a wired device show
+  the cable-off glyph, not Wi-Fi-off.
 - **After unlock:** watch `locked` on
   `bar.shell.firstPartyServiceFor("dhms.lock")`.
 - **A window that opens another and closes:** launch the second with

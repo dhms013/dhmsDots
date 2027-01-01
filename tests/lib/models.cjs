@@ -100,13 +100,18 @@ const tests = {
     same(qr.matrix.size, 2)
     same(m.parseQrOutput("101\n01").matrix.size, 0, "not square")
     const n = load("plugins/panels/network/Model.js")
-    if (n.parseBandStatus) same(n.parseBandStatus("band\t5\tavailable\t2.4 5").available, ["2.4", "5"])
+    if (n.parseBandStatus) same(n.parseBandStatus("band\t5\navailable\t2.4 5").available, ["2.4", "5"])
     if (n.decodeIwSsid) same(n.decodeIwSsid("caf\\xc3\\xa9"), "café")
     same(n.limitedSettleDelayMs("ethernet"), 10000, "wired needs a longer persistence window")
     same(n.limitedSettleDelayMs("wifi"), 3000)
     const cs = { Portal: "P", Limited: "L", Full: "F", None: "N" }
     same(n.connectivityState("ethernet", "L", cs, true, false), "unknown", "unsettled limited shows nothing")
     same(n.connectivityState("ethernet", "L", cs, true, true), "limited")
+    same(n.connectivityState("ethernet", "P", cs, true, false), "portal", "a portal is shown immediately")
+    same(n.connectionIcon("disconnected", 0, "none"), "󰤮", "a Wi-Fi-only machine shows Wi-Fi off")
+    same(n.connectionIcon("disconnected", 0, "none", true), "󰈂", "a wired machine shows the cable off, not Wi-Fi")
+    same(n.connectionIcon("ethernet", 0, "full", true), "󰈀")
+    same(n.connectionIcon("ethernet", 0, "limited", true), "󰈂")
   },
   menu() {
     const m = load("plugins/menu/MenuModel.js")
