@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // The clock's calendar popup: a month grid with ISO week numbers, built to
 // sit beside the weather panel — same hero-over-detail composition, same
 // spacing scale, same small-caps labels.
@@ -147,10 +148,10 @@ Panel {
         var entry = {
             "id": root.moduleName
         };
-        for (var existing in root.settings) if (existing !== "id") {
+        for (let existing in root.settings) if (existing !== "id") {
             entry[existing] = root.settings[existing];
         }
-        for (var key in values) entry[key] = values[key]
+        for (let key in values) entry[key] = values[key]
         root.settings = entry;
         if (root.hostWidget && "settings" in root.hostWidget)
             root.hostWidget.settings = entry;
@@ -709,6 +710,7 @@ Panel {
                                 model: root.weeks
 
                                 Row {
+                                    id: rowOwner
                                     required property var modelData
 
                                     spacing: root.cellSpacing
@@ -718,7 +720,7 @@ Panel {
                                         height: root.cellHeight
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
-                                        text: modelData.week
+                                        text: rowOwner.modelData.week
                                         color: Qt.darker(root.contentForeground, 1.9)
                                         font.family: root.contentFontFamily
                                         font.pixelSize: Style.font.caption
@@ -730,9 +732,10 @@ Panel {
                                     }
 
                                     Repeater {
-                                        model: modelData.days
+                                        model: rowOwner.modelData.days
 
                                         Rectangle {
+                                            id: rectangleOwner
                                             required property var modelData
 
                                             width: root.cellWidth
@@ -746,11 +749,11 @@ Panel {
 
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: modelData.day
-                                                color: modelData.inMonth ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground) : Qt.darker(root.contentForeground, 2.2)
+                                                text: rectangleOwner.modelData.day
+                                                color: rectangleOwner.modelData.inMonth ? (rectangleOwner.modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground) : Qt.darker(root.contentForeground, 2.2)
                                                 font.family: root.contentFontFamily
                                                 font.pixelSize: Style.font.body
-                                                font.bold: modelData.today
+                                                font.bold: rectangleOwner.modelData.today
                                             }
 
                                         }

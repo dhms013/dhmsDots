@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -30,7 +31,7 @@ Item {
     var requested = ""
     if (payloadJson) {
       try {
-        var parsed = JSON.parse(String(payloadJson))
+        let parsed = JSON.parse(String(payloadJson))
         if (parsed && typeof parsed.section === "string") requested = parsed.section
       } catch (e) { /* ignore */ }
     }
@@ -73,14 +74,13 @@ Item {
   readonly property string fontFamily: "monospace"
 
   // Fake `bar` for components that take a whole bar object (e.g. Slider).
-  readonly property var fakeBar: QtObject {
-    readonly property color foreground: root.foreground
-    readonly property color background: root.background
-    readonly property color urgent: root.urgent
-    readonly property string fontFamily: root.fontFamily
-    readonly property string position: "top"
-    readonly property bool vertical: false
-    readonly property int barSize: 26
+  readonly property var fakeBar: BarSurface {
+    barConfig: ({})
+    foreground: root.foreground
+    background: root.background
+    urgent: root.urgent
+    fontFamily: root.fontFamily
+    position: "top"
   }
 
   // ---- cursor model -------------------------------------------------------
@@ -208,7 +208,7 @@ Item {
 
   function activateCursor() {
     if (focusSection === "button-group") {
-      var opts = ["top", "right", "bottom", "left"]
+      let opts = ["top", "right", "bottom", "left"]
       if (selectedIndex >= 0 && selectedIndex < opts.length)
         root.choiceDemoValue = opts[selectedIndex]
       return
@@ -311,7 +311,7 @@ Item {
           scrollArea.ScrollBar.vertical.position = 0
           event.accepted = true
         } else if (event.key === Qt.Key_End) {
-          var sb = scrollArea.ScrollBar.vertical
+          let sb = scrollArea.ScrollBar.vertical
           if (sb) sb.position = Math.max(0, 1 - sb.size)
           event.accepted = true
         }
@@ -508,6 +508,7 @@ Item {
                     { key: "iconLarge",    size: Style.font.iconLarge,    sample: "\uf004 \uf005 \uf02d" }
                   ]
                   delegate: Item {
+                      id: itemOwner
                     required property var modelData
                     width: typeCol.width
                     implicitHeight: Math.max(metaCol.implicitHeight, sampleText.implicitHeight)
@@ -519,13 +520,13 @@ Item {
                       width: Style.space(140)
                       spacing: Style.space(1)
                       Text {
-                        text: "Style.font." + modelData.key
+                        text: "Style.font." + itemOwner.modelData.key
                         color: root.foreground
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.bodySmall
                       }
                       Text {
-                        text: modelData.size + " px"
+                        text: itemOwner.modelData.size + " px"
                         color: Qt.darker(root.foreground, 1.5)
                         font.family: root.fontFamily
                         font.pixelSize: Style.font.caption
@@ -538,10 +539,10 @@ Item {
                       anchors.right: parent.right
                       anchors.verticalCenter: parent.verticalCenter
                       anchors.leftMargin: Style.space(16)
-                      text: modelData.sample
+                      text: itemOwner.modelData.sample
                       color: root.foreground
                       font.family: root.fontFamily
-                      font.pixelSize: modelData.size
+                      font.pixelSize: itemOwner.modelData.size
                       elide: Text.ElideRight
                     }
                   }
@@ -806,6 +807,7 @@ Item {
                   ]
 
                   CursorSurface {
+                      id: cursorSurfaceOwner
                     required property var modelData
                     required property int index
                     width: parent.width
@@ -823,7 +825,7 @@ Item {
                       anchors.verticalCenter: parent.verticalCenter
                       anchors.leftMargin: Style.space(10)
                       anchors.rightMargin: Style.space(10)
-                      text: modelData.label
+                      text: cursorSurfaceOwner.modelData.label
                       color: root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.body

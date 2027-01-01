@@ -15,8 +15,8 @@ BarWidget {
 
   readonly property var activeStreams: {
     var list = []
-    for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let node = nodes[i]
       if (node && node.isStream && node.isSink === false && !node.audio?.muted) list.push(node)
     }
     return list

@@ -54,7 +54,7 @@ BarWidget {
     // Without the AUR a smaller count proves nothing, so never lower it.
     if (status === "incomplete") count = Math.max(count, updateCount)
     var items = peers()
-    for (var i = 0; i < items.length; i++) {
+    for (let i = 0; i < items.length; i++) {
       if (items[i] && "updateCount" in items[i]) items[i].updateCount = count
     }
     checkPending = status === "incomplete"
@@ -68,7 +68,7 @@ BarWidget {
   // A monitor plugged in later starts from what the others already show.
   onIpcSettledChanged: {
     var items = peers()
-    for (var i = 0; i < items.length; i++) {
+    for (let i = 0; i < items.length; i++) {
       if (items[i] && items[i] !== root && items[i].updateCount > updateCount) updateCount = items[i].updateCount
     }
   }

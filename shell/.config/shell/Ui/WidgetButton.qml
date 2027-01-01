@@ -4,7 +4,7 @@ import qs.Commons
 Item {
   id: root
 
-  property var bar: null
+  property BarSurface bar: null
   property string text: ""
   property string fontFamily: bar ? bar.fontFamily : Style.font.family
   property real fontSize: Style.font.body

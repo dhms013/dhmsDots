@@ -1,10 +1,11 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 
 Item {
   id: root
 
-  property QtObject bar: null
+  property BarSurface bar: null
   property real value: 0
   property real minimum: 0
   property real maximum: 1

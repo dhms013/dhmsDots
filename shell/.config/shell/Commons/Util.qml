@@ -118,7 +118,7 @@ QtObject {
   function normalizeLayoutEntry(entry) {
     if (typeof entry === "string") return { id: canonicalWidgetId(entry) }
     if (isPlainObject(entry) && entry.id) {
-      var copy = cloneJson(entry)
+      let copy = cloneJson(entry)
       copy.id = canonicalWidgetId(copy.id)
       return copy
     }
@@ -128,8 +128,8 @@ QtObject {
   function normalizeLayoutSection(list) {
     if (!Array.isArray(list)) return []
     var out = []
-    for (var i = 0; i < list.length; i++) {
-      var e = normalizeLayoutEntry(list[i])
+    for (let i = 0; i < list.length; i++) {
+      let e = normalizeLayoutEntry(list[i])
       if (e) out.push(e)
     }
     return out

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "MenuModel.js" as MenuModel
 import "Calculator.js" as Calculator
 import QtQuick
@@ -195,9 +196,9 @@ Item {
         // volatile rows carry live state (the ✓ on the active theme or power
         // profile) that must not survive from a previous open, but per-open
         // is also as often as they should re-read — not once per keystroke.
-        for (var id in root.items) {
-            var entry = root.items[id];
-            var spec = entry && entry.provider ? root.providers[entry.provider] : null;
+        for (const id in root.items) {
+            let entry = root.items[id];
+            let spec = entry && entry.provider ? root.providers[entry.provider] : null;
             if (spec && spec.volatile)
                 delete root.providersLoaded[id];
         }
@@ -305,8 +306,8 @@ Item {
         var totals = [];
         var total = 0;
         var previousSection = "";
-        for (var i = 0; i < rows; i++) {
-            var row = displayModel.get(i);
+        for (let i = 0; i < rows; i++) {
+            let row = displayModel.get(i);
             if (i > 0)
                 total += root.rowSpacing;
 
@@ -333,7 +334,7 @@ Item {
 
         var totals = [];
         var total = 0;
-        for (var i = 0; i < displayModel.count; i++) {
+        for (let i = 0; i < displayModel.count; i++) {
             if (i > 0)
                 total += root.rowSpacing;
 
@@ -399,14 +400,14 @@ Item {
 
         var rows = root.appLibrary.sortedEntries("");
         var appRows = [];
-        for (var j = 0; j < rows.length; j++) {
-            var entry = rows[j].entry;
-            var appId = String(entry.id || "");
+        for (let j = 0; j < rows.length; j++) {
+            let entry = rows[j].entry;
+            let appId = String(entry.id || "");
             if (!appId)
                 continue;
 
-            var subtext = root.appLibrary.entrySubtext(entry);
-            var aliases = subtext ? [subtext] : [];
+            let subtext = root.appLibrary.entrySubtext(entry);
+            let aliases = subtext ? [subtext] : [];
             try {
                 if (entry.keywords && typeof entry.keywords.join === "function")
                     aliases = aliases.concat(entry.keywords);
@@ -473,22 +474,22 @@ Item {
         var providerRows = [];
         var takenIds = ({
         });
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i].trim();
             if (!line)
                 continue;
 
-            var parts = line.split("\t");
-            var label = parts[0] || "";
-            var value = parts[1] || parts[0] || "";
-            var current = parts[2] || "";
+            let parts = line.split("\t");
+            let label = parts[0] || "";
+            let value = parts[1] || parts[0] || "";
+            let current = parts[2] || "";
             if (!label)
                 continue;
 
             // Distinct values can slugify alike — Fira Code and Fira-Code both give
             // fira-code — and a repeated id is dropped, which would silently lose a
             // row from the list. Nudge it until it is the row's own.
-            var rowId = menuId + "." + root.slugify(value);
+            let rowId = menuId + "." + root.slugify(value);
             while (takenIds[rowId])rowId += "-"
             takenIds[rowId] = true;
             providerRows.push({
@@ -522,8 +523,8 @@ Item {
             return ;
 
         while (root.providerQueue.length > 0) {
-            var id = root.providerQueue.shift();
-            var entry = root.item(id);
+            let id = root.providerQueue.shift();
+            let entry = root.item(id);
             if (!entry || !entry.provider || root.providersLoaded[id])
                 continue;
 
@@ -564,8 +565,8 @@ Item {
 
     function loadProvidersForSearch() {
         var active = root.item(root.activeMenu) ? root.activeMenu : "root";
-        for (var i = 0; i < root.itemOrder.length; i++) {
-            var entry = root.item(root.itemOrder[i]);
+        for (let i = 0; i < root.itemOrder.length; i++) {
+            let entry = root.item(root.itemOrder[i]);
             if (!entry || !entry.provider || root.providersLoaded[entry.id])
                 continue;
 
@@ -667,7 +668,7 @@ Item {
 
         var step = direction < 0 ? -1 : 1;
         var index = ((from % count) + count) % count;
-        for (var i = 0; i < count; i++) {
+        for (let i = 0; i < count; i++) {
             if (root.rowSelectable(index))
                 return index;
 
@@ -693,15 +694,15 @@ Item {
             return ;
         }
         var query = root.filterText.trim().toLowerCase();
-        for (var i = 0; i < root.dmenuOptions.length; i++) {
+        for (let i = 0; i < root.dmenuOptions.length; i++) {
             // An option is "<label>", "<glyph>\t<label>", or
             // "<glyph>\t<label>\t<subtext>". The glyph never comes back with the
             // selection; the subtext renders under the label, filters alongside it,
             // and returns with the selection as a stable key for same-named rows.
-            var parts = String(root.dmenuOptions[i] || "").split("\t");
-            var icon = parts.length > 1 ? parts.shift() : "";
-            var label = parts.shift() || "";
-            var detail = parts.join("\t");
+            let parts = String(root.dmenuOptions[i] || "").split("\t");
+            let icon = parts.length > 1 ? parts.shift() : "";
+            let label = parts.shift() || "";
+            let detail = parts.join("\t");
             if (query && label.toLowerCase().indexOf(query) < 0 && detail.toLowerCase().indexOf(query) < 0)
                 continue;
 
@@ -753,7 +754,7 @@ Item {
         var query = root.filterText.trim();
         root.searchDivider = false;
         if (root.isCalculatorQuery(query)) {
-            var result = Calculator.evaluate(query.slice(1));
+            let result = Calculator.evaluate(query.slice(1));
             if (result !== null) {
                 rows.push(root.displayRow({
                     "id": "calculator-result",
@@ -763,10 +764,10 @@ Item {
                 }, "Copy result"));
             }
         } else if (query) {
-            var currentRows = [];
-            var drilldownRows = [];
-            for (var i = 0; i < root.itemOrder.length; i++) {
-                var entry = root.item(root.itemOrder[i]);
+            let currentRows = [];
+            let drilldownRows = [];
+            for (let i = 0; i < root.itemOrder.length; i++) {
+                let entry = root.item(root.itemOrder[i]);
                 if (!entry || entry.id === "root")
                     continue;
 
@@ -776,14 +777,14 @@ Item {
                 if (!root.matchesQuery(entry, query))
                     continue;
 
-                var detail = root.parentPathFor(entry.id);
-                var row = root.displayRow(entry, detail, root.searchScore(entry, query));
+                let detail = root.parentPathFor(entry.id);
+                let row = root.displayRow(entry, detail, root.searchScore(entry, query));
                 if (entry.parent === active)
                     currentRows.push(row);
                 else
                     drilldownRows.push(row);
             }
-            var searchSort = function searchSort(a, b) {
+            let searchSort = function searchSort(a, b) {
                 if (a.score !== b.score)
                     return a.score - b.score;
 
@@ -793,12 +794,12 @@ Item {
             drilldownRows.sort(searchSort);
             root.searchDivider = currentRows.length > 0 && drilldownRows.length > 0;
             if (root.searchDivider) {
-                for (var d = 0; d < drilldownRows.length; d++) drilldownRows[d].section = "drilldown"
+                for (let d = 0; d < drilldownRows.length; d++) drilldownRows[d].section = "drilldown"
             }
             rows = currentRows.concat(drilldownRows);
         } else {
-            for (var j = 0; j < root.itemOrder.length; j++) {
-                var child = root.item(root.itemOrder[j]);
+            for (let j = 0; j < root.itemOrder.length; j++) {
+                let child = root.item(root.itemOrder[j]);
                 if (!child || child.parent !== active)
                     continue;
 
@@ -831,7 +832,7 @@ Item {
             });
 
         }
-        for (var k = 0; k < rows.length; k++) displayModel.append(rows[k])
+        for (let k = 0; k < rows.length; k++) displayModel.append(rows[k])
         layoutSerial += 1;
         root.settleCursor();
         Qt.callLater(function() {
@@ -855,14 +856,14 @@ Item {
 
         var reach = root.rowPeek + root.rowSpacing;
         if (root.selectedIndex < displayModel.count - 1) {
-            var maxY = Math.max(resultList.originY, resultList.originY + resultList.contentHeight - resultList.height);
-            var overhang = item.y + item.height + reach - (resultList.contentY + resultList.height);
+            let maxY = Math.max(resultList.originY, resultList.originY + resultList.contentHeight - resultList.height);
+            let overhang = item.y + item.height + reach - (resultList.contentY + resultList.height);
             if (overhang > 0)
                 resultList.contentY = Math.min(resultList.contentY + overhang, maxY);
 
         }
         if (root.selectedIndex > 0) {
-            var underhang = resultList.contentY - (item.y - reach);
+            let underhang = resultList.contentY - (item.y - reach);
             if (underhang > 0)
                 resultList.contentY = Math.max(resultList.contentY - underhang, resultList.originY);
 
@@ -922,7 +923,7 @@ Item {
             return false;
 
         if (root.navStack.length > 0) {
-            var previous = root.navStack[root.navStack.length - 1];
+            let previous = root.navStack[root.navStack.length - 1];
             root.navStack = root.navStack.slice(0, root.navStack.length - 1);
             root.setActiveMenu(previous, false);
             return true;
@@ -948,7 +949,7 @@ Item {
             if (index < 0 || index >= displayModel.count)
                 return ;
 
-            var picked = displayModel.get(index);
+            let picked = displayModel.get(index);
             root.applyDmenuSelection(picked.detail ? picked.label + "\t" + picked.detail : picked.label);
             return ;
         }
@@ -962,8 +963,8 @@ Item {
             Quickshell.execDetached(["wl-copy", "--", row.label]);
             root.cancel();
         } else if (row.kind === "app") {
-            var appId = row.appId;
-            var label = row.label;
+            let appId = row.appId;
+            let label = row.label;
             applySerial = requestSerial;
             opened = false;
             filterText = "";
@@ -1264,23 +1265,23 @@ Item {
             var nextDisabled = ({
             });
             var lines = guardProc.collected.split("\n");
-            for (var i = 0; i < lines.length; i++) {
-                var line = lines[i].trim();
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].trim();
                 if (!line)
                     continue;
 
-                var colon = line.lastIndexOf(":");
+                let colon = line.lastIndexOf(":");
                 if (colon < 0)
                     continue;
 
-                var value = line.substring(colon + 1) === "1";
-                var rest = line.substring(0, colon);
-                var tagAt = rest.lastIndexOf(":");
+                let value = line.substring(colon + 1) === "1";
+                let rest = line.substring(0, colon);
+                let tagAt = rest.lastIndexOf(":");
                 if (tagAt < 0)
                     continue;
 
-                var id = rest.substring(0, tagAt);
-                var tag = rest.substring(tagAt + 1);
+                let id = rest.substring(0, tagAt);
+                let tag = rest.substring(tagAt + 1);
                 if (tag === "w")
                     nextWhen[id] = value;
                 else if (tag === "c")

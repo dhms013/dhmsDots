@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 
@@ -88,6 +89,7 @@ Item {
             model: [root.cancelText, root.confirmText]
 
             BorderSurface {
+                id: borderSurfaceOwner
               required property int index
               required property string modelData
 
@@ -106,8 +108,8 @@ Item {
 
               Text {
                 anchors.centerIn: parent
-                text: modelData
-                color: destructive ? (selected ? Colors.urgent : root.foreground) : (selected ? root.selectedText : root.foreground)
+                text: borderSurfaceOwner.modelData
+                color: borderSurfaceOwner.destructive ? (borderSurfaceOwner.selected ? Colors.urgent : root.foreground) : (borderSurfaceOwner.selected ? root.selectedText : root.foreground)
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
               }
@@ -116,9 +118,9 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onEntered: root.selectedIndex = index
+                onEntered: root.selectedIndex = borderSurfaceOwner.index
                 onClicked: {
-                  if (index === 0) root.canceled()
+                  if (borderSurfaceOwner.index === 0) root.canceled()
                   else root.confirmed()
                 }
               }

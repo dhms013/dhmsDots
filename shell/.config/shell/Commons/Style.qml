@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -96,7 +97,7 @@ QtObject {
     var s = String(value || "").replace(/^\s+|\s+$/g, "")
     var shortHex = s.match(/^#([0-9A-Fa-f]{3})$/)
     if (shortHex) {
-      var sh = shortHex[1]
+      let sh = shortHex[1]
       return Qt.rgba(
         parseInt(sh.charAt(0) + sh.charAt(0), 16) / 255,
         parseInt(sh.charAt(1) + sh.charAt(1), 16) / 255,
@@ -229,7 +230,7 @@ QtObject {
     return (isFinite(n) && n >= 0) ? Math.round(n) : space(fallback)
   }
 
-  readonly property QtObject spacing: QtObject {
+  component SpacingGroup: QtObject {
     readonly property real scale: root.effectiveSpacingScale
 
     readonly property int hairline: root.space(1)
@@ -260,6 +261,7 @@ QtObject {
     readonly property int panelPadding: root.spacingToken("panel-padding", 18)
     readonly property int popupPadding: root.spacingToken("popup-padding", 14)
   }
+  readonly property SpacingGroup spacing: SpacingGroup {}
 
   // ---------------------------------------------------------- typography
   //
@@ -319,7 +321,7 @@ QtObject {
     return (override && override.length > 0) ? override : fontFamily
   }
 
-  readonly property QtObject font: QtObject {
+  component FontGroup: QtObject {
     readonly property string family: root.fontFamily
     readonly property string resolvedFamily: root.resolvedFontFamily
     readonly property string menuFamily: root.menuFontFamily
@@ -338,8 +340,9 @@ QtObject {
     readonly property int icon:         root.fontToken("icon",          title)
     readonly property int iconLarge:    root.fontToken("icon-large",    root.fontPx(1.5))     // 18
   }
+  readonly property FontGroup font: FontGroup {}
 
-  readonly property QtObject bar: QtObject {
+  component BarGroup: QtObject {
     readonly property int sizeHorizontal: root.barToken("size-horizontal", 26)
     readonly property int sizeVertical:   root.barToken("size-vertical",   28)
     readonly property int iconSlot:       root.barToken("icon-slot",       27)
@@ -347,6 +350,7 @@ QtObject {
     readonly property int iconFont:       root.barToken("icon-font",       13)
     readonly property int statusSlot:     root.barToken("status-slot",     21)
   }
+  readonly property BarGroup bar: BarGroup {}
 
   // Off with Hyprland's own animations, as `dhms toggle animations` turns
   // them off for machines that render on the CPU. Every shell animation runs
@@ -369,8 +373,8 @@ QtObject {
 
   function applyRoundingJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var n = Number(json.int)
+      let json = JSON.parse(raw || "{}")
+      let n = Number(json.int)
       if (isFinite(n) && n >= 0) cornerRadius = n
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
@@ -379,10 +383,10 @@ QtObject {
 
   function applyGapsOutJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var css = String(json.css || "")
-      var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
-      var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
+      let json = JSON.parse(raw || "{}")
+      let css = String(json.css || "")
+      let parts = css.match(/-?\d+(?:\.\d+)?/g) || []
+      let n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
       if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
@@ -402,14 +406,14 @@ QtObject {
     var nextSpacingScaleWithFont = true
     var nextBarScaleWithFont = true
     var v = values || {}
-    for (var fullKey in v) {
-      var dot = fullKey.indexOf(".")
+    for (const fullKey in v) {
+      let dot = fullKey.indexOf(".")
       if (dot < 0) continue
-      var section = fullKey.substr(0, dot)
-      var key = fullKey.substr(dot + 1)
-      var raw = v[fullKey]
+      let section = fullKey.substr(0, dot)
+      let key = fullKey.substr(dot + 1)
+      let raw = v[fullKey]
       if (section === "font") {
-        var ival = parseInt(raw, 10)
+        let ival = parseInt(raw, 10)
         if (!isFinite(ival)) continue
         if (key === "base-size") nextBase = ival
         else fontOut[key] = ival
@@ -417,14 +421,14 @@ QtObject {
         if (key === "scale-with-font") {
           nextBarScaleWithFont = boolToken(raw, nextBarScaleWithFont)
         } else if (key === "size-horizontal" || key === "size-vertical") {
-          var b = parseInt(raw, 10)
+          let b = parseInt(raw, 10)
           if (isFinite(b)) barOut[key] = b
         }
       } else if (section === "spacing") {
         if (key === "scale-with-font") {
           nextSpacingScaleWithFont = boolToken(raw, nextSpacingScaleWithFont)
         } else {
-          var fval = parseFloat(raw)
+          let fval = parseFloat(raw)
           if (!isFinite(fval)) continue
           if (key === "scale") nextSpacingScale = fval
           else spacingOut[key] = fval
@@ -451,7 +455,6 @@ QtObject {
   }
 
   property Process hyprctlProc: Process {
-    id: hyprctlProc
     command: ["hyprctl", "-j", "getoption", "decoration:rounding"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -460,7 +463,6 @@ QtObject {
   }
 
   property Process gapsOutProc: Process {
-    id: gapsOutProc
     command: ["hyprctl", "-j", "getoption", "general:gaps_out"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -469,7 +471,6 @@ QtObject {
   }
 
   property Process animationsProc: Process {
-    id: animationsProc
     command: ["hyprctl", "-j", "getoption", "animations:enabled"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -491,7 +492,6 @@ QtObject {
   }
 
   property Process fcMatchProc: Process {
-    id: fcMatchProc
     command: ["fc-match", "-f", "%{family[0]}", "monospace"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -516,7 +516,6 @@ QtObject {
   // so racing it with an immediate hyprctl gives the old value. 200ms is
   // generous enough for Hyprland to settle without being user-visible.
   property Timer refreshTimer: Timer {
-    id: refreshTimer
     interval: 200
     repeat: false
     onTriggered: root.refresh()
@@ -529,9 +528,9 @@ QtObject {
     path: Quickshell.env("HOME") + "/.local/state/dhms/toggles/hypr/window-no-gaps.lua"
     watchChanges: true
     printErrors: false
-    onFileChanged: refreshTimer.restart()
-    onLoaded: refreshTimer.restart()
-    onLoadFailed: refreshTimer.restart()
+    onFileChanged: root.refreshTimer.restart()
+    onLoaded: root.refreshTimer.restart()
+    onLoadFailed: root.refreshTimer.restart()
   }
 
   // A reload is when the animations toggle, a theme or the user's own config

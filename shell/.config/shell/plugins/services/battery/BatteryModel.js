@@ -19,10 +19,21 @@ function shouldWarnLowBattery(device, onBattery, dischargingState, threshold, al
   }
 }
 
+function colorKey(present, percentagePct, charging) {
+  // No battery is "no data", not "critical" — keep the neutral color
+  // instead of falling into the low-battery rungs with a -1 level.
+  if (!present) return "foreground"
+  if (percentagePct <= 10) return "urgent"
+  if (percentagePct <= 20) return "orange"
+  if (charging) return "accent"
+  return "foreground"
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     batteryPercentage: batteryPercentage,
     isDischarging: isDischarging,
-    shouldWarnLowBattery: shouldWarnLowBattery
+    shouldWarnLowBattery: shouldWarnLowBattery,
+    colorKey: colorKey
   }
 }

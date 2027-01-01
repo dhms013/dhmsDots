@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -43,8 +44,8 @@ Panel {
   // signal so keyboard cursor and pointer share one highlight.
   readonly property var scalePresets: ["1", "1.25", "1.6", "2", "3", "4"]
   readonly property var scaleValues: {
-    for (var i = 0; i < displays.length; i++) {
-      var display = displays[i]
+    for (let i = 0; i < displays.length; i++) {
+      let display = displays[i]
       if (display && display.focused)
         return Model.availableScales(scalePresets, display.width, display.height)
     }
@@ -122,7 +123,7 @@ Panel {
     } else {
       if (!inSingleRow && selectedIndex > 0) { selectedIndex = selectedIndex - 1; return }
       if (sIdx > 0) {
-        var prev = sections[sIdx - 1]
+        let prev = sections[sIdx - 1]
         focusSection = prev
         // Coming up from below — land on the last navigable row of the prev
         // section, or its sentinel for single-row sections.
@@ -158,7 +159,7 @@ Panel {
       return
     }
     if (focusSection === "monitors" && selectedIndex >= 0 && selectedIndex < displays.length) {
-      var d = displays[selectedIndex]
+      let d = displays[selectedIndex]
       if (d) toggleDisplay(d.name, d.enabled)
     }
     // brightness: no separate action; the slider value is the action.
@@ -180,7 +181,7 @@ Panel {
       return
     }
     if (count === 0) {
-      var sIdx = sections.indexOf(focusSection)
+      let sIdx = sections.indexOf(focusSection)
       focusSection = sIdx > 0 ? sections[sIdx - 1] : sections[0]
       selectedIndex = sectionFirstIndex(focusSection)
       return
@@ -275,8 +276,8 @@ Panel {
   }
 
   function activeScaleIndex() {
-    for (var i = 0; i < displays.length; i++) {
-      var display = displays[i]
+    for (let i = 0; i < displays.length; i++) {
+      let display = displays[i]
       if (display && display.focused)
         return Model.matchingScaleIndex(scaleValues, monitorScale, display.width, display.height)
     }
@@ -284,8 +285,8 @@ Panel {
   }
 
   function effectiveScale(scale) {
-    for (var i = 0; i < displays.length; i++) {
-      var display = displays[i]
+    for (let i = 0; i < displays.length; i++) {
+      let display = displays[i]
       if (display && display.focused)
         return Model.cleanScale(scale, display.width, display.height)
     }
@@ -330,8 +331,8 @@ Panel {
   function nearestTextStop(px) {
     var best = 0
     var bestDist = 1e9
-    for (var i = 0; i < textSizeStops.length; i++) {
-      var d = Math.abs(textSizeStops[i] - px)
+    for (let i = 0; i < textSizeStops.length; i++) {
+      let d = Math.abs(textSizeStops[i] - px)
       if (d < bestDist) { bestDist = d; best = i }
     }
     return best

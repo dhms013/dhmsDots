@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -236,8 +237,10 @@ Item {
               : 0
 
             visible: root.showingQr
-            width: root.qrSize * moduleSize
-            height: width
+            // The layout sizes this item; implicitWidth/Height are the
+            // defined way to ask for a size inside a layout.
+            implicitWidth: root.qrSize * moduleSize
+            implicitHeight: implicitWidth
             color: "white"
             radius: Style.cornerRadius
             Layout.alignment: Qt.AlignHCenter

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "BarModel.js" as BarModel
 import QtQuick
 import QtQuick.Layouts
@@ -8,7 +9,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 
-Item {
+BarSurface {
     // The Nth panel in a bar region, counted the way the bar reads: layout order,
     // and only the panels actually on screen. A widget with no panel (the tray)
     // and one that is hiding itself are passed over, so the number lands on the
@@ -25,17 +26,14 @@ Item {
     // `bar:` subtree: position, centerAnchor, layout. The host owns file IO;
     // the bar just renders whatever it's handed. The bar font follows the
     // OS-level fontconfig monospace binding — it is not stored in shell.json.
-    required property var barConfig
-    // Injected by the host shell. Used for shell-wide actions such as opening
-    // settings and persisting inline widget state.
-    property var shell: null
+    // (barConfig and shell live on the BarSurface base.)
     // Manifest for the active bar option. Present for custom bars and useful for
     // diagnostics; the built-in bar does not otherwise need it.
     property var manifest: null
     // Mirrors the on-disk `bar-off` flag so the user can hide the bar without
     // killing the entire shell. Hidden panels stay mapped but park off-screen
     // without an exclusion zone; updated by the FileView watcher further down.
-    property bool barHidden: false
+    // barHidden itself is declared by BarSurface (the contract widgets read).
     property string home: Quickshell.env("HOME")
     property string stateHome: home + "/.local/state"
     property string qsConfigDir: home + "/.config/dhms"
@@ -49,7 +47,7 @@ Item {
             "right": []
         }
     })
-    property var layoutConfig: fallbackBarConfig.layout
+    layoutConfig: fallbackBarConfig.layout
     property string centerAnchor: ""
     property bool requestedTransparent: false
     property bool useTransparentForeground: false
@@ -62,31 +60,21 @@ Item {
     property int barHoverCount: 0
     // True while the pointer is over any bar, widgets included.
     readonly property bool barHovered: barHoverCount > 0
-    property bool centerSectionRevealHeld: false
-    property bool centerHoverRevealSuppressed: false
     property int barConfigSerial: 0
-    property string position: "top"
-    // Resolves through fontconfig at paint time (Style.font.family defaults
-    // to "monospace"), so changing the system font (via `dhms-font-set`)
-    // updates the bar without a reload.
-    property string fontFamily: Style.font.family
+    // Resolves through fontconfig at paint time; see BarSurface.fontFamily.
     // Bound to the central Colors singleton so the bar tracks shell.toml's
     // [bar] section. Property names kept for the rest of this file's bindings.
     property color themeForeground: Colors.bar.text
     property color themeContrastForeground: Colors.background
     property color transparentForeground: Colors.bar.text
-    property color foreground: themeForeground
-    property color barForeground: useTransparentForeground ? transparentForeground : themeForeground
-    property bool foregroundAnimationEnabled: true
-    property color background: Colors.bar.background
-    property color urgent: Colors.bar.active
+    foreground: themeForeground
+    barForeground: useTransparentForeground ? transparentForeground : themeForeground
     property var tooltipTarget: null
     property var pendingTooltipTarget: null
     property string tooltipText: ""
     property string pendingTooltipText: ""
     property bool tooltipShown: false
     property int tooltipRequest: 0
-    property var activePopout: null
     property var barDragSource: null
     property var barDragTarget: null
     property var barDragTargetGeometry: null
@@ -104,10 +92,7 @@ Item {
     property string barMoveCandidate: ""
     property var barMoveWindow: null
     property var barMoveScreen: null
-    property var clickTargets: []
     property var moduleSlots: []
-    readonly property bool vertical: position === "left" || position === "right"
-    readonly property int barSize: vertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
     // The legacy bar uses 20px inner-corner radii. Style.cornerRadius follows
     // Hyprland window rounding and can be zero, so it is not suitable here.
     readonly property int capsuleRadius: 20
@@ -146,12 +131,12 @@ Item {
 
     function debugBarGeometry() {
         var out = [];
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (!slot || !slot.activeItem)
                 continue;
 
-            var point = {
+            let point = {
                 "x": slot.x,
                 "y": slot.y
             };
@@ -179,7 +164,7 @@ Item {
         return target && target.QsWindow ? target.QsWindow.window : null;
     }
 
-    function targetBelongsToWindow(target, window) {
+    targetBelongsToWindowFn: function(target, window) {
         return !!target && !!window && targetWindow(target) === window;
     }
 
@@ -257,9 +242,9 @@ Item {
             return null;
 
         try {
-            var slotPoint = slot.mapToItem(null, 0, 0);
-            var screenPoint = barDragScreenPoint(slotPoint);
-            var thickness = Style.spacing.xs;
+            let slotPoint = slot.mapToItem(null, 0, 0);
+            let screenPoint = barDragScreenPoint(slotPoint);
+            let thickness = Style.spacing.xs;
             if (vertical)
                 return {
                 "x": screenPoint.x,
@@ -425,16 +410,16 @@ Item {
     }
 
     function applySettingsDelta(delta) {
-        for (var i = 0; i < delta.length; i++) {
-            var change = delta[i];
+        for (let i = 0; i < delta.length; i++) {
+            let change = delta[i];
             layoutConfig[change.region][change.index] = change.entry;
-            var settings = entrySettings(change.entry);
-            for (var s = 0; s < moduleSlots.length; s++) {
-                var slot = moduleSlots[s];
+            let settings = entrySettings(change.entry);
+            for (let s = 0; s < moduleSlots.length; s++) {
+                let slot = moduleSlots[s];
                 if (!slot || slot.region !== change.region || slot.moduleName !== entryId(change.entry))
                     continue;
 
-                var item = slot.activeItem;
+                let item = slot.activeItem;
                 if (item && "settings" in item)
                     item.settings = settings;
 
@@ -454,17 +439,17 @@ Item {
     function panelNavigationSlots(region, window) {
         var entries = layoutEntries(region);
         var slots = [];
-        for (var i = 0; i < entries.length; i++) {
-            var id = entryId(entries[i]);
-            for (var j = 0; j < moduleSlots.length; j++) {
-                var slot = moduleSlots[j];
+        for (let i = 0; i < entries.length; i++) {
+            let id = entryId(entries[i]);
+            for (let j = 0; j < moduleSlots.length; j++) {
+                let slot = moduleSlots[j];
                 if (!slot || slot.region !== region || slot.moduleName !== id)
                     continue;
 
                 if (window && !sameWindow(slotWindow(slot), window))
                     continue;
 
-                var item = slot.activeItem;
+                let item = slot.activeItem;
                 if (!item || item.visible !== true || slot.visible !== true || slot.width <= 0 || slot.height <= 0)
                     continue;
 
@@ -487,13 +472,13 @@ Item {
         return slot ? String(slot.moduleName || "") : "";
     }
 
-    function switchPanelFrom(owner, direction) {
+    switchPanelFromFn: function(owner, direction) {
         if (!owner)
             return false;
 
         var currentSlot = null;
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (slot && slot.activeItem === owner) {
                 currentSlot = slot;
                 break;
@@ -507,7 +492,7 @@ Item {
             return false;
 
         var currentIndex = -1;
-        for (var j = 0; j < slots.length; j++) {
+        for (let j = 0; j < slots.length; j++) {
             if (slots[j] === currentSlot) {
                 currentIndex = j;
                 break;
@@ -527,14 +512,14 @@ Item {
 
     // Every live instance of a widget id. A bar surface is built per monitor, so
     // a widget that appears once in the layout is still live once per screen.
-    function moduleWidgets(pluginId) {
+    moduleWidgetsFn: function(pluginId) {
         var id = String(pluginId || "");
         var items = [];
         if (!id)
             return items;
 
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (!slot || !slot.activeItem || slot.moduleName !== id)
                 continue;
 
@@ -561,21 +546,21 @@ Item {
     // (clock, workspaces, tray) return null. Used by shell.summon/toggle so
     // panel hotkeys route through the bar instead of a per-target IPC handler
     // that only reaches whichever per-monitor instance claimed the target.
-    function findPanelWidget(pluginId) {
+    findPanelWidgetFn: function(pluginId) {
         var id = String(pluginId || "");
         if (!id)
             return null;
 
         var candidates = [];
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (!slot || !slot.activeItem)
                 continue;
 
             if (slot.moduleName !== id)
                 continue;
 
-            var item = slot.activeItem;
+            let item = slot.activeItem;
             if (typeof item.open !== "function" || typeof item.close !== "function" || item.opened === undefined)
                 continue;
 
@@ -679,7 +664,7 @@ Item {
 
     }
 
-    function run(command) {
+    runFn: function(command) {
         if (!command)
             return ;
 
@@ -716,7 +701,7 @@ Item {
     }
 
     function rawEntryIndex(entries, name) {
-        for (var i = 0; i < entries.length; i++) {
+        for (let i = 0; i < entries.length; i++) {
             if (root.entryId(entries[i]) === name)
                 return i;
 
@@ -777,21 +762,21 @@ Item {
     function moduleDropAtScene(scenePoint, sourceSlot) {
         var sourceWindow = root.slotWindow(sourceSlot) || root.barDragWindow;
         if (sourceWindow && sourceWindow.contentItem) {
-            var barPoint = sourceWindow.contentItem.mapFromItem(null, scenePoint.x, scenePoint.y);
+            let barPoint = sourceWindow.contentItem.mapFromItem(null, scenePoint.x, scenePoint.y);
             if (barPoint.x < 0 || barPoint.x > sourceWindow.contentItem.width || barPoint.y < 0 || barPoint.y > sourceWindow.contentItem.height)
                 return null;
 
         }
         var candidates = [];
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (!slot || slot === sourceSlot || !slot.visible || slot.width <= 0 || slot.height <= 0)
                 continue;
 
             if (sourceWindow && !root.sameWindow(root.slotWindow(slot), sourceWindow))
                 continue;
 
-            var slotPoint = {
+            let slotPoint = {
                 "x": slot.x,
                 "y": slot.y
             };
@@ -812,8 +797,8 @@ Item {
 
     function visibleModuleSlot(region, name, sourceSlot) {
         var sourceWindow = root.slotWindow(sourceSlot) || root.barDragWindow;
-        for (var i = 0; i < moduleSlots.length; i++) {
-            var slot = moduleSlots[i];
+        for (let i = 0; i < moduleSlots.length; i++) {
+            let slot = moduleSlots[i];
             if (!slot || slot === sourceSlot || slot.region !== region || slot.moduleName !== name || !slot.visible || slot.width <= 0 || slot.height <= 0)
                 continue;
 
@@ -828,8 +813,8 @@ Item {
     function nextVisibleModuleName(region, afterName, sourceSlot) {
         var entries = layoutEntries(region);
         var found = false;
-        for (var i = 0; i < entries.length; i++) {
-            var name = entryId(entries[i]);
+        for (let i = 0; i < entries.length; i++) {
+            let name = entryId(entries[i]);
             if (!found) {
                 found = name === afterName;
                 continue;
@@ -854,12 +839,12 @@ Item {
     }
 
     function moduleClickTargetAt(slot, localX, localY) {
-        for (var i = clickTargets.length - 1; i >= 0; i--) {
-            var target = clickTargets[i];
+        for (let i = clickTargets.length - 1; i >= 0; i--) {
+            let target = clickTargets[i];
             if (!moduleTargetClickable(target))
                 continue;
 
-            var targetPoint = {
+            let targetPoint = {
                 "x": localX,
                 "y": localY
             };
@@ -964,7 +949,7 @@ Item {
 
     }
 
-    function showTooltip(target, text) {
+    showTooltipFn: function(target, text) {
         clearTooltip();
         if (!targetTooltipHovered(target) || !text) {
             tooltipRequest += 1;
@@ -990,7 +975,7 @@ Item {
         });
     }
 
-    function hideTooltip(target) {
+    hideTooltipFn: function(target) {
         if (tooltipTarget !== target && pendingTooltipTarget !== target)
             return ;
 
@@ -1250,6 +1235,9 @@ Item {
             implicitWidth: Math.ceil(tooltipBubble.implicitWidth)
             implicitHeight: Math.ceil(tooltipBubble.implicitHeight)
 
+            // Quickshell's anchor group is not a plain object; qmllint
+            // misreads the id inside it. See .qmllint.ini.
+            // qmllint disable syntax
             anchor {
                 id: tooltipAnchor
 
@@ -1282,6 +1270,7 @@ Item {
                     tooltipAnchor.rect.y = Math.round(point.y);
                 }
             }
+            // qmllint enable syntax
 
             BorderSurface {
                 id: tooltipBubble
@@ -1784,7 +1773,7 @@ Item {
                 return ;
 
             if (!dragging) {
-                var distance = Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY);
+                let distance = Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY);
                 if (distance < dragThreshold)
                     return ;
 
@@ -2093,13 +2082,13 @@ Item {
                     root.hideTooltip(slot.activeItem);
                 }
                 if (dragging) {
-                    var scenePoint = slot.mapToItem(null, mouse.x, mouse.y);
-                    var screenPoint = root.barDragScreenPoint(scenePoint);
+                    let scenePoint = slot.mapToItem(null, mouse.x, mouse.y);
+                    let screenPoint = root.barDragScreenPoint(scenePoint);
                     root.barDragSceneX = scenePoint.x;
                     root.barDragSceneY = scenePoint.y;
                     root.barDragScreenX = screenPoint.x;
                     root.barDragScreenY = screenPoint.y;
-                    var drop = root.moduleDropAtScene(scenePoint, slot);
+                    let drop = root.moduleDropAtScene(scenePoint, slot);
                     root.barDragTarget = drop ? drop.slot : null;
                     root.barDragAfter = drop ? drop.after : false;
                     root.barDragTargetGeometry = drop ? root.dropMarkerRect(drop.slot, drop.after) : null;

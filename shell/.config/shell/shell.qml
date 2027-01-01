@@ -77,7 +77,7 @@ ShellRoot {
     var userText = userConfigFile.text() || ""
     if (userText.trim()) {
       try {
-        var parsed = JSON.parse(userText)
+        let parsed = JSON.parse(userText)
         if (Util.isPlainObject(parsed) && parsed.version === 1) user = parsed
         else if (Util.isPlainObject(parsed)) console.warn("shell.json missing version: 1, using defaults")
       } catch (e) {
@@ -95,7 +95,7 @@ ShellRoot {
       return
     }
     try {
-      var parsed = JSON.parse(text)
+      let parsed = JSON.parse(text)
       if (Util.isPlainObject(parsed) && parsed.version === 1) defaultsConfig = parsed
       else defaultsConfig = builtinShellConfig
     } catch (e) {
@@ -167,7 +167,7 @@ ShellRoot {
   readonly property string selectedBarId: {
     var config = shell.barConfig
     if (Util.isPlainObject(config)) {
-      var configured = Util.canonicalWidgetId(String(config.id || ""))
+      let configured = Util.canonicalWidgetId(String(config.id || ""))
       if (configured) return configured
     }
     return shell.defaultBarId
@@ -253,7 +253,7 @@ ShellRoot {
     onActiveChanged: if (!active) shell.bar = null
     onStatusChanged: {
       if (status === Loader.Error) {
-        var detail = errorString && errorString() ? errorString() : ""
+        let detail = errorString && errorString() ? errorString() : ""
         console.warn("bar option " + shell.activeBarId + " failed to load, falling back to " + shell.defaultBarId + ":", detail)
         shell.failedBarId = shell.activeBarId
       }
@@ -308,7 +308,7 @@ ShellRoot {
       if ("barWidgetRegistry" in inst) inst.barWidgetRegistry = shell.barWidgetRegistry
       if ("pluginRegistry" in inst) inst.pluginRegistry = shell.pluginRegistry
       var snext = ({})
-      for (var sk in _services) snext[sk] = _services[sk]
+      for (let sk in _services) snext[sk] = _services[sk]
       snext[key] = inst
       _services = snext
     }
@@ -323,8 +323,8 @@ ShellRoot {
   function _syncServices() {
     if (!pluginRegistry || !pluginRegistry.installedPlugins) return
     var plugins = pluginRegistry.installedPlugins
-    for (var id in plugins) {
-      var m = plugins[id]
+    for (const id in plugins) {
+      let m = plugins[id]
       if (!m) continue
       if (!Array.isArray(m.kinds) || m.kinds.indexOf("service") === -1) continue
       if (!m.entryPoints || !m.entryPoints.service) continue
@@ -333,21 +333,21 @@ ShellRoot {
       ensureService(id)
     }
     // Drop services for plugins that have been disabled or removed.
-    for (var existingId in _services) {
-      var stillThere = plugins[existingId]
-      var stillEnabled = stillThere && pluginRegistry.isEnabled(existingId)
+    for (const existingId in _services) {
+      let stillThere = plugins[existingId]
+      let stillEnabled = stillThere && pluginRegistry.isEnabled(existingId)
       if (stillThere && stillEnabled) continue
-      var inst = _services[existingId]
+      let inst = _services[existingId]
       if (inst && typeof inst.destroy === "function") inst.destroy()
-      var next = ({})
-      for (var k in _services) if (k !== existingId) next[k] = _services[k]
+      let next = ({})
+      for (let k in _services) if (k !== existingId) next[k] = _services[k]
       _services = next
     }
   }
 
   function unloadPluginServices() {
-    for (var existingId in _services) {
-      var inst = _services[existingId]
+    for (const existingId in _services) {
+      let inst = _services[existingId]
       if (inst && typeof inst.destroy === "function") inst.destroy()
     }
     _services = ({})
@@ -373,12 +373,12 @@ ShellRoot {
     var sections = ["left", "center", "right"]
     var foundInLayout = false
     var dirty = false
-    for (var s = 0; s < sections.length; s++) {
-      var arr = copy.bar.layout[sections[s]] || []
-      for (var i = 0; i < arr.length; i++) {
+    for (let s = 0; s < sections.length; s++) {
+      let arr = copy.bar.layout[sections[s]] || []
+      for (let i = 0; i < arr.length; i++) {
         if (arr[i] && Util.canonicalWidgetId(arr[i].id) === stripped) {
-          var next = { id: stripped }
-          for (var k in settings) if (k !== "id") next[k] = settings[k]
+          let next = { id: stripped }
+          for (let k in settings) if (k !== "id") next[k] = settings[k]
           if (JSON.stringify(arr[i]) !== JSON.stringify(next)) {
             arr[i] = next
             dirty = true
@@ -388,10 +388,10 @@ ShellRoot {
       }
     }
     if (!foundInLayout) {
-      for (var j = 0; j < copy.plugins.length; j++) {
+      for (let j = 0; j < copy.plugins.length; j++) {
         if (copy.plugins[j] && copy.plugins[j].id === stripped) {
-          var pnext = { id: stripped }
-          for (var pk in settings) if (pk !== "id") pnext[pk] = settings[pk]
+          let pnext = { id: stripped }
+          for (let pk in settings) if (pk !== "id") pnext[pk] = settings[pk]
           if (JSON.stringify(copy.plugins[j]) !== JSON.stringify(pnext)) {
             copy.plugins[j] = pnext
             dirty = true
@@ -431,7 +431,7 @@ ShellRoot {
     // Plugins that are also panel/overlay/menu kinds are owned by the
     // panel loader (e.g. dhms.menu); let that path handle them.
     var loaderKinds = ["panel", "overlay", "menu"]
-    for (var i = 0; i < loaderKinds.length; i++) {
+    for (let i = 0; i < loaderKinds.length; i++) {
       if (m.kinds.indexOf(loaderKinds[i]) !== -1) return false
     }
     return true
@@ -454,19 +454,19 @@ ShellRoot {
     }
     // Bar widgets take no payload; payloadJson is dropped on this path.
     if (shell.isBarWidgetPanelPlugin(id)) {
-      var summoned = shell.bar && typeof shell.bar.summonBarWidget === "function"
+      let summoned = shell.bar && typeof shell.bar.summonBarWidget === "function"
         && shell.bar.summonBarWidget(id)
       if (!summoned) console.warn("summon: no live bar widget for:", id)
       return summoned === true
     }
     var next = ({})
-    for (var k in openPanelIds) next[k] = openPanelIds[k]
+    for (let k in openPanelIds) next[k] = openPanelIds[k]
     next[id] = true
     openPanelIds = next
 
     // Stash payload so the Loader.onLoaded handler can hand it to open().
     var pending = ({})
-    for (var p in pendingPayloads) pending[p] = pendingPayloads[p].slice()
+    for (let p in pendingPayloads) pending[p] = pendingPayloads[p].slice()
     var queue = pending[id] || []
     queue.push(payloadJson || "")
     pending[id] = queue
@@ -481,7 +481,7 @@ ShellRoot {
     var id = shell.pluginRegistry.resolveEnabledId(pluginId)
     if (!id) return false
     if (shell.isBarWidgetPanelPlugin(id)) {
-      var hidden = shell.bar && typeof shell.bar.hideBarWidget === "function"
+      let hidden = shell.bar && typeof shell.bar.hideBarWidget === "function"
         && shell.bar.hideBarWidget(id)
       if (!hidden) console.warn("hide: no live bar widget for:", id)
       return hidden === true
@@ -489,7 +489,7 @@ ShellRoot {
     invokeIfLoaded(id, "close", null)
     if (!openPanelIds[id]) return true
     var next = ({})
-    for (var k in openPanelIds) if (k !== id) next[k] = openPanelIds[k]
+    for (let k in openPanelIds) if (k !== id) next[k] = openPanelIds[k]
     openPanelIds = next
     return true
   }
@@ -517,7 +517,7 @@ ShellRoot {
 
   function registerPanelLoader(pluginId, loader) {
     var next = ({})
-    for (var k in panelLoaders) next[k] = panelLoaders[k]
+    for (let k in panelLoaders) next[k] = panelLoaders[k]
     next[pluginId] = loader
     panelLoaders = next
     deliverIfLoaded(pluginId)
@@ -526,12 +526,12 @@ ShellRoot {
   function unregisterPanelLoader(pluginId) {
     if (!panelLoaders[pluginId]) return
     var next = ({})
-    for (var k in panelLoaders) if (k !== pluginId) next[k] = panelLoaders[k]
+    for (let k in panelLoaders) if (k !== pluginId) next[k] = panelLoaders[k]
     panelLoaders = next
   }
 
   function unloadPanels() {
-    for (var id in panelLoaders) hide(id)
+    for (let id in panelLoaders) hide(id)
     panelEntries = []
     panelLoaders = ({})
     pendingPayloads = ({})
@@ -544,14 +544,14 @@ ShellRoot {
     var queue = pendingPayloads[pluginId]
     if (!Array.isArray(queue) || queue.length === 0) return
     if (typeof loader.item.open === "function") {
-      for (var i = 0; i < queue.length; i++) {
+      for (let i = 0; i < queue.length; i++) {
         try { loader.item.open(queue[i]) } catch (e) {
           console.warn("plugin " + pluginId + " open() threw:", e)
         }
       }
     }
     var next = ({})
-    for (var k in pendingPayloads) if (k !== pluginId) next[k] = pendingPayloads[k].slice()
+    for (let k in pendingPayloads) if (k !== pluginId) next[k] = pendingPayloads[k].slice()
     pendingPayloads = next
   }
 
@@ -570,7 +570,7 @@ ShellRoot {
     if (!loader || !loader.item) return "unknown"
     if (typeof loader.item[method] !== "function") return "unknown"
     try {
-      var result = loader.item[method](arg)
+      let result = loader.item[method](arg)
       return result === undefined || result === null ? "ok" : String(result)
     } catch (e) {
       console.warn("plugin " + id + " " + method + "() threw:", e)
@@ -587,15 +587,15 @@ ShellRoot {
     var out = []
     var plugins = shell.pluginRegistry.installedPlugins
     var panelKinds = ["panel", "overlay", "menu"]
-    for (var id in plugins) {
-      var m = plugins[id]
+    for (const id in plugins) {
+      let m = plugins[id]
       if (!m || !Array.isArray(m.kinds)) continue
-      var matched = false
-      for (var i = 0; i < panelKinds.length; i++)
+      let matched = false
+      for (let i = 0; i < panelKinds.length; i++)
         if (m.kinds.indexOf(panelKinds[i]) !== -1) { matched = true; break }
       if (!matched) continue
       if (!shell.pluginRegistry.isEnabled(id)) continue
-      var kind = m.kinds.indexOf("panel") !== -1 ? "panel"
+      let kind = m.kinds.indexOf("panel") !== -1 ? "panel"
         : (m.kinds.indexOf("overlay") !== -1 ? "overlay" : "menu")
       out.push({ id: id, manifest: m, kind: kind, keepLoaded: m.keepLoaded === true })
     }
@@ -642,7 +642,7 @@ ShellRoot {
             // Loader.errorString() reflects the source-load failure even when
             // sourceComponent is null. Surface both so the user sees something
             // actionable instead of a panel that silently refuses to open.
-            var detail = errorString && errorString() ? errorString() : ""
+            let detail = errorString && errorString() ? errorString() : ""
             if (!detail && sourceComponent) detail = sourceComponent.errorString()
             console.warn("panel plugin " + panelEntry.pluginId + " failed to load:", detail)
             shell.hide(panelEntry.pluginId)
@@ -670,22 +670,22 @@ ShellRoot {
     var plugins = shell.pluginRegistry.installedPlugins
     var seen = ({})
 
-    for (var pluginId in plugins) {
-      var manifest = plugins[pluginId]
+    for (const pluginId in plugins) {
+      let manifest = plugins[pluginId]
       if (!manifest || !manifest.kinds || manifest.kinds.indexOf("bar-widget") === -1) continue
       if (!shell.pluginRegistry.isEnabled(pluginId)) continue
 
-      var registryKey = String(manifest.id)
+      let registryKey = String(manifest.id)
       seen[registryKey] = true
 
       // Already loaded with matching source — leave it alone.
-      var existing = pluginWidgetComponents[registryKey]
-      var url = shell.pluginRegistry.entryPointUrl(manifest, "barWidget")
+      let existing = pluginWidgetComponents[registryKey]
+      let url = shell.pluginRegistry.entryPointUrl(manifest, "barWidget")
       if (!url) {
         console.warn("Plugin " + manifest.id + " has no barWidget entry point")
         continue
       }
-      var meta = manifest.barWidget || {}
+      let meta = manifest.barWidget || {}
       meta = {
         displayName: meta.displayName || manifest.name,
         description: meta.description || manifest.description,
@@ -719,20 +719,20 @@ ShellRoot {
 
     // Drop registrations for plugins that are no longer present or enabled.
     var allIds = shell.barWidgetRegistry.availableIds()
-    for (var i = 0; i < allIds.length; i++) {
-      var id = allIds[i]
+    for (let i = 0; i < allIds.length; i++) {
+      let id = allIds[i]
       if (!pluginWidgetComponents[id]) continue
       if (!seen[id]) {
         shell.barWidgetRegistry.unregister(id)
-        var next = ({})
-        for (var k in pluginWidgetComponents) if (k !== id) next[k] = pluginWidgetComponents[k]
+        let next = ({})
+        for (let k in pluginWidgetComponents) if (k !== id) next[k] = pluginWidgetComponents[k]
         pluginWidgetComponents = next
       }
     }
   }
 
   function unloadPluginWidgets() {
-    for (var id in pluginWidgetComponents) shell.barWidgetRegistry.unregister(id)
+    for (let id in pluginWidgetComponents) shell.barWidgetRegistry.unregister(id)
     pluginWidgetComponents = ({})
   }
 
@@ -780,7 +780,7 @@ ShellRoot {
 
   function setPluginWidgetComponent(registryKey, entry) {
     var next = ({})
-    for (var k in pluginWidgetComponents) if (k !== registryKey) next[k] = pluginWidgetComponents[k]
+    for (let k in pluginWidgetComponents) if (k !== registryKey) next[k] = pluginWidgetComponents[k]
     if (entry) next[registryKey] = entry
     pluginWidgetComponents = next
   }
@@ -968,7 +968,7 @@ ShellRoot {
 
     function enablePlugin(id: string, placementJson: string): string {
       try {
-        var placement = JSON.parse(placementJson || "{}")
+        let placement = JSON.parse(placementJson || "{}")
         if (shell.pluginRegistry.setEnabled(id, true, placement)) return "ok"
         return shell.pluginRegistry.lastEnableError || "unknown"
       } catch (e) {
@@ -980,7 +980,7 @@ ShellRoot {
     // that cannot know whether it ran before leaves a placed widget alone.
     function putBarWidget(id: string, placementJson: string): string {
       try {
-        var error = shell.pluginRegistry.putBarWidget(id, JSON.parse(placementJson || "{}"))
+        let error = shell.pluginRegistry.putBarWidget(id, JSON.parse(placementJson || "{}"))
         return error ? error : "ok"
       } catch (e) {
         return "invalid placement: " + e
@@ -989,7 +989,7 @@ ShellRoot {
 
     function moveBarWidget(id: string, placementJson: string): string {
       try {
-        var error = shell.pluginRegistry.moveBarWidget(id, JSON.parse(placementJson || "{}"))
+        let error = shell.pluginRegistry.moveBarWidget(id, JSON.parse(placementJson || "{}"))
         return error ? error : "ok"
       } catch (e) {
         return "invalid placement: " + e
@@ -998,9 +998,9 @@ ShellRoot {
 
     function setBarWidget(id: string, key: string, valueJson: string, selectorJson: string): string {
       try {
-        var value = JSON.parse(valueJson)
-        var selector = JSON.parse(selectorJson || "{}")
-        var error = shell.pluginRegistry.setBarWidget(id, key, value, selector)
+        let value = JSON.parse(valueJson)
+        let selector = JSON.parse(selectorJson || "{}")
+        let error = shell.pluginRegistry.setBarWidget(id, key, value, selector)
         return error ? error : "ok"
       } catch (e) {
         return "invalid widget setting: " + e
@@ -1010,13 +1010,13 @@ ShellRoot {
     function listPlugins(): string {
       var out = []
       var plugins = shell.pluginRegistry.installedPlugins
-      for (var id in plugins) {
-        var kinds = plugins[id].kinds || []
-        var isBarOption = Array.isArray(kinds) && kinds.indexOf("bar") !== -1
-        var isBarWidget = Array.isArray(kinds) && kinds.indexOf("bar-widget") !== -1
-        var active = isBarOption && shell.isActiveBarOption(id)
-        var metadata = plugins[id].dhms
-        var clonedFrom = Util.isPlainObject(metadata) ? String(metadata.clonedFrom || "") : ""
+      for (const id in plugins) {
+        let kinds = plugins[id].kinds || []
+        let isBarOption = Array.isArray(kinds) && kinds.indexOf("bar") !== -1
+        let isBarWidget = Array.isArray(kinds) && kinds.indexOf("bar-widget") !== -1
+        let active = isBarOption && shell.isActiveBarOption(id)
+        let metadata = plugins[id].dhms
+        let clonedFrom = Util.isPlainObject(metadata) ? String(metadata.clonedFrom || "") : ""
         out.push({
           id: id,
           name: plugins[id].name,

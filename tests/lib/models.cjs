@@ -10,7 +10,11 @@ function load(file) {
   return { ...context.module.exports, globals: context }
 }
 // Values from another VM context have other prototypes, so compare as JSON.
-const same = (a, b, what) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), what)
+// A missing message must not crash the assertion machinery when the values
+// differ (Node rejects undefined messages); default to showing both values.
+const same = (a, b, what) =>
+  assert.strictEqual(JSON.stringify(a), JSON.stringify(b),
+    what || `expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`)
 
 const tests = {
   load() {
@@ -49,9 +53,15 @@ const tests = {
     same(m.shouldWarnLowBattery(low, true, 2, 10, true).notify, false, "warns once")
     same(m.shouldWarnLowBattery(low, false, 2, 10, false).notify, false, "plugged in")
     same(m.batteryPercentage(null), -1, "the PC has no battery")
+    same(m.colorKey(false, -1, false), "foreground", "no battery stays neutral, not urgent")
+    same(m.colorKey(true, 5, false), "urgent")
+    same(m.colorKey(true, 15, false), "orange")
+    same(m.colorKey(true, 50, true), "accent")
+    same(m.colorKey(true, 50, false), "foreground")
     const p = load("plugins/panels/power/Model.js")
     same(p.modeLabel({ isPresent: true, percentage: 0.8, state: 5 }, false, { PendingCharge: 5 }), "Threshold")
     same(p.batteryIcon({ isPresent: false }, false, {}), "")
+    same(p.noBatteryIcon(), "󰚥", "machines without a battery still show the power widget")
   },
   monitor() {
     const m = load("plugins/panels/monitor/Model.js")
@@ -92,6 +102,16 @@ const tests = {
     const n = load("plugins/panels/network/Model.js")
     if (n.parseBandStatus) same(n.parseBandStatus("band\t5\navailable\t2.4 5").available, ["2.4", "5"])
     if (n.decodeIwSsid) same(n.decodeIwSsid("caf\\xc3\\xa9"), "café")
+    same(n.limitedSettleDelayMs("ethernet"), 10000, "wired needs a longer persistence window")
+    same(n.limitedSettleDelayMs("wifi"), 3000)
+    const cs = { Portal: "P", Limited: "L", Full: "F", None: "N" }
+    same(n.connectivityState("ethernet", "L", cs, true, false), "unknown", "unsettled limited shows nothing")
+    same(n.connectivityState("ethernet", "L", cs, true, true), "limited")
+    same(n.connectivityState("ethernet", "P", cs, true, false), "portal", "a portal is shown immediately")
+    same(n.connectionIcon("disconnected", 0, "none"), "󰤮", "a Wi-Fi-only machine shows Wi-Fi off")
+    same(n.connectionIcon("disconnected", 0, "none", true), "󰈂", "a wired machine shows the cable off, not Wi-Fi")
+    same(n.connectionIcon("ethernet", 0, "full", true), "󰈀")
+    same(n.connectionIcon("ethernet", 0, "limited", true), "󰈂")
   },
   menu() {
     const m = load("plugins/menu/MenuModel.js")

@@ -78,9 +78,9 @@ BarWidget {
   function coreTooltip() {
     var lines = []
     var n = corePcts.length
-    for (var r = 0; r < n; r += 2) {
-      var left = padL("c" + r, 4) + " : " + padL(Math.round(corePcts[r]) + "%", 5)
-      var right = r + 1 < n ? padL("c" + (r + 1), 4) + " : " + Math.round(corePcts[r + 1]) + "%" : ""
+    for (let r = 0; r < n; r += 2) {
+      let left = padL("c" + r, 4) + " : " + padL(Math.round(corePcts[r]) + "%", 5)
+      let right = r + 1 < n ? padL("c" + (r + 1), 4) + " : " + Math.round(corePcts[r + 1]) + "%" : ""
       lines.push(left + right)
     }
     return lines.join("\n")
@@ -97,19 +97,19 @@ BarWidget {
     var coresChanged = false
 
     // The cpu lines lead /proc/stat: the aggregate first, then cpu0..cpuN.
-    for (var i = 0; i < lines.length && lines[i].indexOf("cpu") === 0; i++) {
-      var fields = lines[i].trim().split(/\s+/)
+    for (let i = 0; i < lines.length && lines[i].indexOf("cpu") === 0; i++) {
+      let fields = lines[i].trim().split(/\s+/)
       // Idle means idle PLUS iowait: btop and friends exclude iowait from
       // utilization, and this box accumulates enough of it that counting it
       // as busy would inflate the reading by tens of percent.
-      var idle = Number(fields[4]) + Number(fields[5])
-      var total = 0
-      for (var f = 1; f < fields.length; f++) total += Number(fields[f])
+      let idle = Number(fields[4]) + Number(fields[5])
+      let total = 0
+      for (let f = 1; f < fields.length; f++) total += Number(fields[f])
       if (!isFinite(idle) || !isFinite(total)) continue
 
       if (fields[0] === "cpu") {
         if (prevIdle >= 0 && total > prevTotal) {
-          var rawCpu = Math.max(0, Math.min(100, (1 - (idle - prevIdle) / (total - prevTotal)) * 100))
+          let rawCpu = Math.max(0, Math.min(100, (1 - (idle - prevIdle) / (total - prevTotal)) * 100))
           // Exponential smoothing keeps the 1s samples from twitching while
           // still tracking real load within two or three ticks.
           cpuPct = prevSampleSeen ? cpuPct * 0.6 + rawCpu * 0.4 : rawCpu
@@ -120,14 +120,14 @@ BarWidget {
         continue
       }
 
-      var core = parseInt(fields[0].substring(3), 10)
+      let core = parseInt(fields[0].substring(3), 10)
       if (!isFinite(core) || core < 0) continue
       while (nextCoreIdle.length <= core) { nextCoreIdle.push(-1); nextCoreTotal.push(0); nextCorePcts.push(0); coresChanged = true }
-      var pIdle = nextCoreIdle[core]
-      var pTotal = nextCoreTotal[core]
+      let pIdle = nextCoreIdle[core]
+      let pTotal = nextCoreTotal[core]
       if (pIdle >= 0 && total > pTotal) {
-        var rawCore = Math.max(0, Math.min(100, (1 - (idle - pIdle) / (total - pTotal)) * 100))
-        var smoothed = nextCorePcts[core] * 0.6 + rawCore * 0.4
+        let rawCore = Math.max(0, Math.min(100, (1 - (idle - pIdle) / (total - pTotal)) * 100))
+        let smoothed = nextCorePcts[core] * 0.6 + rawCore * 0.4
         if (Math.abs(smoothed - nextCorePcts[core]) >= 0.5) {
           nextCorePcts[core] = smoothed
           coresChanged = true
@@ -145,8 +145,8 @@ BarWidget {
   function updateMemory(raw) {
     var kb = {}
     var lines = String(raw || "").split("\n")
-    for (var i = 0; i < lines.length; i++) {
-      var match = lines[i].match(/^(MemTotal|MemAvailable|SwapTotal|SwapFree):\s+(\d+)/)
+    for (let i = 0; i < lines.length; i++) {
+      let match = lines[i].match(/^(MemTotal|MemAvailable|SwapTotal|SwapFree):\s+(\d+)/)
       if (match) kb[match[1]] = Number(match[2])
     }
     if (kb.MemTotal === undefined || kb.MemAvailable === undefined) return

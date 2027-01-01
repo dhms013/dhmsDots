@@ -1,5 +1,6 @@
 module qs.Commons
 singleton Border 1.0 Border.qml
 singleton Colors 1.0 Colors.qml
+BarSurface 1.0 BarSurface.qml
 singleton Style 1.0 Style.qml
 singleton Util 1.0 Util.qml

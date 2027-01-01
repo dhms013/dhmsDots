@@ -10,7 +10,7 @@ import qs.Commons
 Item {
   id: root
 
-  property QtObject bar: null
+  property BarSurface bar: null
   property string moduleName: ""
   property var settings: ({})
   property string ipcTarget: ""

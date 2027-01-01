@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "Model.js" as Model
 import QtQuick
 import QtQuick.Controls
@@ -183,6 +184,14 @@ Panel {
     onKindChanged: {
         if (kind !== "wifi") resetActiveApSignal()
         Qt.callLater(checkConnectivity)
+        // First status sample right away: the details poll otherwise only
+        // runs while the panel is open, so a freshly connected route would
+        // show no latency/ping data until someone opens the panel.
+        if (kind !== "disconnected" && !detailsProc.running)
+            detailsProc.running = true
+        // The limited-settle window is kind-specific; restart it when the
+        // kind changes under a limited state.
+        if (nativeLimited) limitedSettleTimer.restart()
     }
 
     readonly property bool connectivityChecksEnabled: networkManagerAvailable
@@ -196,19 +205,38 @@ Panel {
     readonly property bool nativeLimited: Networking.connectivity === NetworkConnectivity.Limited
     property bool limitedSettled: false
     onNativeLimitedChanged: if (!nativeLimited) limitedSettled = false
-    readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity)
+    readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity, !!wiredDevice)
 
     Timer {
-        interval: 3000
+        id: limitedSettleTimer
+        interval: Model.limitedSettleDelayMs(root.kind)
         running: root.nativeLimited
         onTriggered: root.limitedSettled = true
     }
 
     Timer {
-        id: connectivityPoll
-        interval: 10000
+        id: limitedRecheck
+        interval: 2000
         repeat: true
-        running: root.opened && root.restricted && root.connectivityChecksEnabled
+        // A boot-time Limited can come from NM's check racing DHCP. Re-check
+        // while the settle window is still open so that reading clears before
+        // the restricted icon is ever shown.
+        running: root.nativeLimited && !root.limitedSettled
+            && root.connectivityChecksEnabled && root.kind !== "disconnected"
+        onTriggered: root.checkConnectivity()
+    }
+
+    Timer {
+        id: connectivityPoll
+        interval: 5000
+        repeat: true
+        // Self-heal a restricted state while the widget is alive, not only
+        // while the panel is open: NM's startup connectivity check can land
+        // on Limited/Portal transiently, and a closed pill would otherwise
+        // keep the "connected, no internet" icon until the user opens the
+        // panel. Once the state settles, restricted goes false and this
+        // stops by itself.
+        running: root.restricted && root.connectivityChecksEnabled
         onTriggered: root.checkConnectivity()
     }
 
@@ -597,8 +625,8 @@ Panel {
     function findDevice(type) {
         var devices = networkDevices || [];
         var fallback = null;
-        for (var i = 0; i < devices.length; i++) {
-            var device = devices[i];
+        for (let i = 0; i < devices.length; i++) {
+            let device = devices[i];
             if (!device || device.type !== type)
                 continue;
 
@@ -614,7 +642,7 @@ Panel {
 
     function findConnectedWifiNetwork() {
         var networks = wifiNetworkObjects || [];
-        for (var i = 0; i < networks.length; i++) {
+        for (let i = 0; i < networks.length; i++) {
             if (networks[i] && networks[i].connected)
                 return networks[i];
 
@@ -625,13 +653,13 @@ Panel {
     function syncWifiNetworks() {
         var nets = [];
         var networks = wifiNetworkObjects || [];
-        for (var i = 0; i < networks.length; i++) {
-            var network = networks[i];
+        for (let i = 0; i < networks.length; i++) {
+            let network = networks[i];
             if (!network)
                 continue;
 
             checkActionCompletion(network);
-            var row = Model.wifiRow(network);
+            let row = Model.wifiRow(network);
             if (row)
                 nets.push(row);
 
@@ -646,7 +674,7 @@ Panel {
             ? wifiNetworks[selectedIndex].ssid : null
         wifiNetworks = nets
         if (selectedSsid !== null) {
-            for (var j = 0; j < wifiNetworks.length; j++) {
+            for (let j = 0; j < wifiNetworks.length; j++) {
                 if (wifiNetworks[j].ssid === selectedSsid) {
                     selectedIndex = j
                     break
@@ -740,7 +768,7 @@ Panel {
 
     function networkForSsid(ssid) {
         var networks = wifiNetworkObjects || [];
-        for (var i = 0; i < networks.length; i++) {
+        for (let i = 0; i < networks.length; i++) {
             if (networks[i] && networks[i].name === ssid)
                 return networks[i];
 
@@ -749,7 +777,7 @@ Panel {
     }
 
     function wifiIndexForSsid(ssid) {
-        for (var i = 0; i < wifiNetworks.length; i++) {
+        for (let i = 0; i < wifiNetworks.length; i++) {
             if (wifiNetworks[i] && wifiNetworks[i].ssid === ssid)
                 return i;
 
@@ -900,7 +928,7 @@ Panel {
             selectedIndex = wifiNetworks.length > 0 ? 0 : -1;
             wifiActionFocused = false;
             focusSection = wifiNetworks.length > 0 ? "wifi" : "dns";
-            var idx = dnsProviders.indexOf(dnsProvider);
+            let idx = dnsProviders.indexOf(dnsProvider);
             dnsIndex = idx >= 0 ? idx : 0;
             syncBandIndex();
             cursorActive = false;
@@ -949,7 +977,7 @@ Panel {
                 focusSection = "dns";
 
         } else if (passwordSsid !== "") {
-            var passwordIndex = wifiIndexForSsid(passwordSsid);
+            let passwordIndex = wifiIndexForSsid(passwordSsid);
             if (passwordIndex >= 0) {
                 selectedIndex = passwordIndex;
                 focusSection = "wifi";
@@ -1764,8 +1792,8 @@ Panel {
                                     BandPill {
                                         id: bandPill
 
-                                        band: modelData
-                                        slot: index
+                                        band: parent.modelData
+                                        slot: parent.index
                                         width: parent.width
                                     }
 
@@ -1899,6 +1927,8 @@ Panel {
                     // (which doesn't bind into nested `component` declarations like
                     // NetworkRow) and passes them down explicitly.
                     delegate: Item {
+                        id: wifiDelegate
+
                         required property var modelData
                         required property int index
                         readonly property string sectionTitle: root.wifiSectionTitle(index)
@@ -1913,18 +1943,16 @@ Panel {
                             spacing: Style.space(4)
 
                             PanelSectionHeader {
-                                visible: sectionTitle !== ""
-                                text: sectionTitle
+                                visible: wifiDelegate.sectionTitle !== ""
+                                text: wifiDelegate.sectionTitle
                                 foreground: root.bar.foreground
                                 fontFamily: root.bar.fontFamily
                                 height: visible ? implicitHeight : 0
                             }
 
                             NetworkRow {
-                                id: row
-
                                 width: parent.width
-                                net: modelData
+                                net: wifiDelegate.modelData
                                 index: parent.parent.index
                             }
 
@@ -2443,7 +2471,7 @@ Panel {
             id: valueMouse
 
             anchors.fill: parent
-            enabled: (copyable || concealable) && parent.text !== "" && parent.text !== "--"
+            enabled: (parent.copyable || parent.concealable) && parent.text !== "" && parent.text !== "--"
             hoverEnabled: enabled
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: {
@@ -2457,7 +2485,7 @@ Panel {
 
         PanelToolTip {
             visible: valueMouse.enabled && valueMouse.containsMouse
-            text: concealed ? "Show address" : tooltipText
+            text: parent.concealed ? "Show address" : parent.tooltipText
             fontFamily: root.bar.fontFamily
         }
 

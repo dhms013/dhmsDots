@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -48,6 +49,7 @@ Panel {
   }
 
   function batteryIcon() {
+    if (!batteryPresent) return Model.noBatteryIcon()
     var device = UPower.displayDevice
     return Model.batteryIcon(device, root.discharging, upowerStates())
   }
@@ -130,15 +132,16 @@ Panel {
   readonly property bool rotatingPhrases: activePhrases.length > 0
 
   readonly property string heroStatusText: {
+    if (!batteryPresent) return "No battery"
     if (fullyCharged) return "Fully charged"
     if (rotatingPhrases) return activePhrases[phraseIndex % activePhrases.length]
     return modeLabel()
   }
 
   function refresh() {
-    if (!batteryPresent) return
-
-    if (!batteryProc.running) batteryProc.running = true
+    // The profile picker works on machines without a battery, so only the
+    // battery probe itself is gated on one being present.
+    if (batteryPresent && !batteryProc.running) batteryProc.running = true
     if (!profilesProc.running) profilesProc.running = true
     if (!systemProc.running) systemProc.running = true
   }
@@ -161,7 +164,7 @@ Panel {
     activeProfile = parsed.activeProfile
     profileIndex = parsed.profileIndex
     if (opened && !cursorActive) {
-      var idx = profiles.indexOf(activeProfile)
+      let idx = profiles.indexOf(activeProfile)
       if (idx >= 0) profileIndex = idx
     }
   }
@@ -191,23 +194,15 @@ Panel {
 
   onOpenedChanged: {
     if (opened) {
-      if (!batteryPresent) {
-        close()
-        return
-      }
-
       refresh()
-      var idx = profiles.indexOf(activeProfile)
+      let idx = profiles.indexOf(activeProfile)
       profileIndex = idx >= 0 ? idx : 0
       cursorActive = false
     }
   }
 
-  onBatteryPresentChanged: if (!batteryPresent) close()
-
-  visible: batteryPresent
-  implicitWidth: batteryPresent ? button.implicitWidth : 0
-  implicitHeight: batteryPresent ? button.implicitHeight : 0
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
 
   Process {
     id: batteryProc
@@ -282,13 +277,12 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     foreground: root.batteryStateColor
-    text: root.showPercentage && !vertical
+    text: root.batteryPresent && root.showPercentage && !vertical
       ? Math.round(root.batteryFraction * 100) + "% " + root.batteryIcon()
       : root.batteryIcon()
-    slotSize: Style.bar.iconSlot * (root.showPercentage && !vertical ? 2 : 1)
+    slotSize: Style.bar.iconSlot * (root.batteryPresent && root.showPercentage && !vertical ? 2 : 1)
     tooltipText: ""
     onPressed: function(b) {
-      if (!root.batteryPresent) return
       if (b === Qt.RightButton) root.togglePercentage()
       else root.toggle()
     }
@@ -299,7 +293,7 @@ Panel {
     anchorItem: button
     owner: root
     bar: root.bar
-    open: root.opened && root.batteryPresent
+    open: root.opened
     focusTarget: keyCatcher
     contentWidth: panel.fittedContentWidth(Style.space(380))
     contentHeight: panel.fittedContentHeight(column.implicitHeight)
@@ -389,6 +383,7 @@ Panel {
         // ---------- Battery progress bar ----------
         Item {
           width: parent.width
+          visible: root.batteryPresent
           implicitHeight: Style.space(8)
 
           Rectangle {
@@ -510,15 +505,16 @@ Panel {
   }
 
   component InfoPair: Row {
+      id: rowOwner
     property string label: ""
     property string value: ""
 
     width: parent.width
     spacing: Style.space(8)
 
-    InfoLabel { text: label }
+    InfoLabel { text: rowOwner.label }
     Item { width: Math.max(0, parent.width - parent.children[0].implicitWidth - parent.children[2].implicitWidth - parent.spacing * 2); height: 1 }
-    InfoValue { text: value }
+    InfoValue { text: rowOwner.value }
   }
 
   component InfoLabel: Text {

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -108,7 +109,7 @@ Panel {
   Timer {
     interval: 1500
     running: true
-    onTriggered: locationFile.reload()
+    onTriggered: root.locationFile.reload()
   }
 
   property int forecastRetries: 0
@@ -167,7 +168,7 @@ Panel {
     var lat = parseFloat(String(root.configuredLocationState.latitude))
     var lon = parseFloat(String(root.configuredLocationState.longitude))
     if (isNaN(lat) || isNaN(lon)) {
-      var area = sourceReport && sourceReport.nearest_area && sourceReport.nearest_area[0] ? sourceReport.nearest_area[0] : root.areaInfo
+      let area = sourceReport && sourceReport.nearest_area && sourceReport.nearest_area[0] ? sourceReport.nearest_area[0] : root.areaInfo
       if (!area) return
       lat = parseFloat(String(area.latitude || ""))
       lon = parseFloat(String(area.longitude || ""))
@@ -347,7 +348,7 @@ Panel {
           return
         }
         try {
-          var parsed = JSON.parse(raw)
+          let parsed = JSON.parse(raw)
           root.report = parsed
           if (!root.hasConfiguredCoordinates)
             root.label = Model.provisionalCurrentIcon(parsed.current_condition && parsed.current_condition[0], root.label)
@@ -406,8 +407,8 @@ Panel {
           return
         }
         try {
-          var parsed = JSON.parse(raw)
-          var parsedCurrent = Model.openMeteoCurrentCondition(parsed)
+          let parsed = JSON.parse(raw)
+          let parsedCurrent = Model.openMeteoCurrentCondition(parsed)
           root.dailyForecastReport = parsed
           root.label = Model.currentIcon(parsedCurrent, root.label)
           root.dailyForecastRetries = 0
@@ -446,7 +447,7 @@ Panel {
 
       // FileView handles changed locations. Explicitly refresh here too so
       // saving the already-active location cannot strand the spinner.
-      locationFile.reload()
+      root.locationFile.reload()
       if (!root.savingLocationQueryStarted) {
         root.savingLocationQueryStarted = true
         root.forecastRetries = 0
@@ -749,6 +750,7 @@ Panel {
           model: root.locationSuggestions
 
           Rectangle {
+              id: rectangleOwner
             required property var modelData
             required property int index
             width: parent.width
@@ -764,14 +766,14 @@ Panel {
               spacing: Style.space(8)
 
               Text {
-                text: modelData.name
-                color: index === root.suggestionIndex ? Style.hoverStateColor(root.bar.foreground, Colors.accent) : root.bar.foreground
+                text: rectangleOwner.modelData.name
+                color: rectangleOwner.index === root.suggestionIndex ? Style.hoverStateColor(root.bar.foreground, Colors.accent) : root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.body
               }
               Text {
                 visible: text !== ""
-                text: modelData.description
+                text: rectangleOwner.modelData.description
                 color: Qt.darker(root.bar.foreground, 1.5)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -783,8 +785,8 @@ Panel {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onPositionChanged: root.suggestionIndex = index
-              onClicked: root.pickSuggestion(modelData)
+              onPositionChanged: root.suggestionIndex = rectangleOwner.index
+              onClicked: root.pickSuggestion(rectangleOwner.modelData)
             }
           }
         }
@@ -824,13 +826,14 @@ Panel {
             model: root.forecastDays
 
             Row {
+                id: rowOwner
               required property var modelData
               required property int index
               spacing: Style.space(10)
 
               Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.dayIcon(modelData)
+                text: root.dayIcon(rowOwner.modelData)
                 color: root.bar.foreground
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.display
@@ -841,7 +844,7 @@ Panel {
                 spacing: Style.space(2)
 
                 Text {
-                  text: root.dayName(modelData.date).toUpperCase()
+                  text: root.dayName(rowOwner.modelData.date).toUpperCase()
                   color: Qt.darker(root.bar.foreground, 1.4)
                   font.family: root.bar.fontFamily
                   font.pixelSize: Style.font.caption
@@ -852,13 +855,13 @@ Panel {
                   spacing: Style.space(6)
 
                   Text {
-                    text: root.bareTempForDay(modelData, "max")
+                    text: root.bareTempForDay(rowOwner.modelData, "max")
                     color: root.bar.foreground
                     font.family: root.bar.fontFamily
                     font.pixelSize: Style.font.body
                   }
                   Text {
-                    text: root.bareTempForDay(modelData, "min")
+                    text: root.bareTempForDay(rowOwner.modelData, "min")
                     color: Qt.darker(root.bar.foreground, 1.5)
                     font.family: root.bar.fontFamily
                     font.pixelSize: Style.font.body

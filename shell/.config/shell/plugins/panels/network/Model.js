@@ -39,11 +39,21 @@ function connectivityState(kind, connectivity, states, checksEnabled, limitedSet
   return "unknown"
 }
 
-function connectionIcon(kind, signalStrength, connectivity) {
+function limitedSettleDelayMs(kind) {
+  // Wired links transiently report Limited while NetworkManager's boot-time
+  // connectivity check races DHCP and routing settle; require a longer
+  // persistence window than wifi before the pill flips to the restricted
+  // icon. A portal is still shown immediately.
+  return kind === "ethernet" ? 10000 : 3000
+}
+
+function connectionIcon(kind, signalStrength, connectivity, hasWired) {
   var restricted = connectivity === "portal" || connectivity === "limited"
   if (kind === "wifi") return restricted ? "󰤩" : wifiIconFor(signalStrength)
   if (kind === "ethernet") return restricted ? "󰈂" : "󰈀"
-  return "󰤮"
+  // An ethernet-only machine waiting for carrier should show a cable, not
+  // a crossed-out Wi-Fi icon.
+  return hasWired ? "󰈂" : "󰤮"
 }
 
 function internetPingReadable(samples, connectivity) {
@@ -417,6 +427,7 @@ if (typeof module !== "undefined") {
     connectedSignalStrength: connectedSignalStrength,
     parseActiveApSignal: parseActiveApSignal,
     connectivityState: connectivityState,
+    limitedSettleDelayMs: limitedSettleDelayMs,
     connectionIcon: connectionIcon,
     internetPingReadable: internetPingReadable,
     captivePortalUrl: captivePortalUrl,

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -32,9 +33,9 @@ Panel {
 
   // The bar mark turns urgent once anything is nearly spent.
   readonly property bool alarming: {
-    for (var i = 0; i < providers.length; i++) {
-      var limits = providers[i].limits || []
-      for (var j = 0; j < limits.length; j++)
+    for (let i = 0; i < providers.length; i++) {
+      let limits = providers[i].limits || []
+      for (let j = 0; j < limits.length; j++)
         if (usedFraction(limits[j]) >= 0.9) return true
     }
     return false
@@ -108,7 +109,7 @@ Panel {
   function weekTokens(provider) {
     var days = provider && provider.recentDays ? provider.recentDays : []
     var total = 0
-    for (var i = 0; i < days.length; i++) total += Number(days[i] && days[i].messageCount) || 0
+    for (let i = 0; i < days.length; i++) total += Number(days[i] && days[i].messageCount) || 0
     return total
   }
 
@@ -138,7 +139,7 @@ Panel {
 
   function updatedText() {
     var newest = 0
-    for (var i = 0; i < providers.length; i++)
+    for (let i = 0; i < providers.length; i++)
       newest = Math.max(newest, Number(providers[i].limitsFetchedAt) || 0)
     if (newest <= 0) return ""
     var mins = Math.max(0, Math.round((root.nowMs - newest) / 60000))
@@ -281,6 +282,7 @@ Panel {
                 model: section.modelData.limits || []
 
                 delegate: Column {
+                    id: columnOwner
                   required property var modelData
 
                   width: section.width
@@ -294,7 +296,7 @@ Panel {
                       id: limitLabel
 
                       anchors.left: parent.left
-                      text: String(modelData.label || "")
+                      text: String(columnOwner.modelData.label || "")
                       color: root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.bodySmall
@@ -303,8 +305,8 @@ Panel {
                     Text {
                       anchors.right: parent.right
                       anchors.baseline: limitLabel.baseline
-                      text: root.usedText(modelData)
-                      color: root.usedFraction(modelData) >= 0.9 ? root.urgent : root.foreground
+                      text: root.usedText(columnOwner.modelData)
+                      color: root.usedFraction(columnOwner.modelData) >= 0.9 ? root.urgent : root.foreground
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.bodySmall
                     }
@@ -318,10 +320,10 @@ Panel {
                     color: root.track
 
                     Rectangle {
-                      width: parent.width * root.usedFraction(modelData)
+                      width: parent.width * root.usedFraction(columnOwner.modelData)
                       height: parent.height
                       radius: parent.radius
-                      color: root.usedFraction(modelData) >= 0.9 ? root.urgent : Colors.accent
+                      color: root.usedFraction(columnOwner.modelData) >= 0.9 ? root.urgent : Colors.accent
 
                       Behavior on width {
                         NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
@@ -337,7 +339,7 @@ Panel {
                       id: leftLabel
 
                       anchors.left: parent.left
-                      text: root.leftText(modelData)
+                      text: root.leftText(columnOwner.modelData)
                       color: root.dim
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
@@ -346,7 +348,7 @@ Panel {
                     Text {
                       anchors.right: parent.right
                       anchors.baseline: leftLabel.baseline
-                      text: root.resetsText(modelData)
+                      text: root.resetsText(columnOwner.modelData)
                       color: root.dim
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption

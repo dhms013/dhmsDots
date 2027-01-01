@@ -80,10 +80,10 @@ BarWidget {
     onPressed: function(b) {
       if (!root.bar) return
       if (b === Qt.RightButton) {
-        var panel = panelLoader.item
-        var temp = panel && panel.reportTempNum ? panel.reportTempNum : ""
-        var place = panel && panel.reportLocation ? panel.reportLocation : ""
-        var summary = [place, temp !== "" ? temp + "°" : ""].filter(function(p) { return p !== "" }).join(" — ")
+        let panel = panelLoader.item
+        let temp = panel && panel.reportTempNum ? panel.reportTempNum : ""
+        let place = panel && panel.reportLocation ? panel.reportLocation : ""
+        let summary = [place, temp !== "" ? temp + "°" : ""].filter(function(p) { return p !== "" }).join(" — ")
         root.bar.run("notify-send \"Weather\" " + Util.shellQuote(summary || "Unavailable"))
       }
       else if (b === Qt.MiddleButton) root.refresh()

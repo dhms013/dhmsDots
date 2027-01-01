@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -22,8 +23,8 @@ Panel {
 
   readonly property var candidateSinks: {
     var list = []
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let n = nodes[i]
       if (n && n.isSink && !n.isStream) list.push(n)
     }
     return list
@@ -31,10 +32,10 @@ Panel {
 
   readonly property var candidateSources: {
     var list = []
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let n = nodes[i]
       if (n && !n.isSink && !n.isStream && isAudioSource(n)) {
-        var name = n.name || ""
+        let name = n.name || ""
         if (name === "quickshell") continue
         list.push(n)
       }
@@ -44,8 +45,8 @@ Panel {
 
   readonly property var candidateStreams: {
     var list = []
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let n = nodes[i]
       if (!n || !n.isStream || !isPlaybackStream(n)) continue
       // A tuning's output is a playback stream too, but it is the processing
       // itself rather than an application, so it does not belong in the list.
@@ -78,7 +79,7 @@ Panel {
 
   readonly property var rawAudioSinks: {
     var list = []
-    for (var i = 0; i < candidateSinks.length; i++)
+    for (let i = 0; i < candidateSinks.length; i++)
       if (sinkAvailable(candidateSinks[i])) list.push(candidateSinks[i])
     if (sink && list.indexOf(sink) < 0) list.unshift(sink)
     return list
@@ -95,7 +96,7 @@ Panel {
 
   readonly property var audioStreams: {
     var list = []
-    for (var i = 0; i < candidateStreams.length; i++)
+    for (let i = 0; i < candidateStreams.length; i++)
       if (candidateStreams[i].audio) list.push(candidateStreams[i])
     return list
   }
@@ -130,8 +131,8 @@ Panel {
   readonly property var volumeSink: {
     if (volumeSinkName === "" || !sink) return sink
     if (volumeSinkName === String(sink.name)) return sink
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let n = nodes[i]
       if (n && n.isSink && !n.isStream && String(n.name) === volumeSinkName && n.audio)
         return n
     }
@@ -145,7 +146,11 @@ Panel {
   Component.onCompleted: resolveVolumeSink()
 
   Connections {
+    // The linter types linkGroups as an untyped model; at runtime it is a
+    // list of objects that emits valuesChanged. See .qmllint.ini.
+    // qmllint disable incompatible-type
     target: Pipewire.linkGroups
+    // qmllint enable incompatible-type
     function onValuesChanged() { volumeSinkResolveTimer.restart() }
   }
 
@@ -261,7 +266,7 @@ Panel {
       // Escape upward.
       if (sIdx > 0) {
         focusSection = sections[sIdx - 1]
-        var prevMax = sectionCount(focusSection) - 1
+        let prevMax = sectionCount(focusSection) - 1
         selectedIndex = prevMax >= 0 ? prevMax : (sectionHasSlider(focusSection) ? -1 : 0)
       } else {
         focusSection = "header"
@@ -302,7 +307,7 @@ Panel {
       return
     }
     if (focusSection === "streams" && selectedIndex >= 0 && selectedIndex < displayAudioStreams.length) {
-      var s = nodeFor(displayAudioStreams[selectedIndex])
+      let s = nodeFor(displayAudioStreams[selectedIndex])
       if (s && s.audio) s.audio.volume = Math.max(0, Math.min(1.5, s.audio.volume + delta))
     }
   }
@@ -312,18 +317,18 @@ Panel {
     if (focusSection === "header") { toggleAllMuted(); return }
     if (focusSection === "output") {
       if (selectedIndex === -1) { toggleOutputMute(); return }
-      var sink = nodeFor(displayAudioSinks[selectedIndex])
+      let sink = nodeFor(displayAudioSinks[selectedIndex])
       if (sink) setDefaultSink(sink)
       return
     }
     if (focusSection === "input") {
       if (selectedIndex === -1) { toggleInputMute(); return }
-      var src = nodeFor(displayAudioSources[selectedIndex])
+      let src = nodeFor(displayAudioSources[selectedIndex])
       if (src) setDefaultSource(src)
       return
     }
     if (focusSection === "streams" && selectedIndex >= 0) {
-      var st = nodeFor(displayAudioStreams[selectedIndex])
+      let st = nodeFor(displayAudioStreams[selectedIndex])
       if (st && st.audio) st.audio.muted = !st.audio.muted
     }
   }
@@ -351,8 +356,8 @@ Panel {
 
   function nodeFor(row) {
     if (!row) return null
-    for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i]
+    for (let i = 0; i < nodes.length; i++) {
+      let node = nodes[i]
       if (node && node.id === row.id && String(node.name || "") === row.name) return node
     }
     return null
@@ -713,7 +718,7 @@ Panel {
           if (!root.cursorActive) return
           if (root.focusSection === "streams" && root.selectedIndex >= 0
               && root.selectedIndex < root.displayAudioStreams.length) {
-            var s = root.nodeFor(root.displayAudioStreams[root.selectedIndex])
+            let s = root.nodeFor(root.displayAudioStreams[root.selectedIndex])
             if (s && s.audio) s.audio.muted = !s.audio.muted
           } else if (root.focusSection === "input") {
             root.toggleInputMute()

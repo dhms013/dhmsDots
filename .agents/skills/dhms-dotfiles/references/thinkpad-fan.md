@@ -71,7 +71,24 @@ and 5 also apply to any other systemd service that runs as root.
   script and CSV new names. Two copies writing to one file mix their readings,
   and the second one's header line erases what was logged.
 - Read a script that already exists under the chosen name before running it.
-- Put the summary at the end of the monitor script, so the results arrive when it
-  exits. State how much of the user's job the log covers, and check for gaps.
+- Put the summary at the end of the monitor script, so the results arrive when
+  it exits. State how much of the user's job the log covers, and check for gaps.
 - Change thresholds only if the log shows a problem. A short spike that the
   firmware handles in `auto` is not one.
+
+## 7. Desktop fan (Super I/O)
+
+- Motherboard Super-I/O chips (Nuvoton NCT67xx, IT87) are not auto-loaded: after
+  a reboot there is no hwmon PWM. `dhms-fan` modprobes `nct6775`, `nct6683`,
+  `it87` before a write, but `status` and `options` never load or prompt, so
+  they report "no hwmon pwmN controller" until something loads the driver.
+- Persist with a `/etc/modules-load.d/` drop-in, shipped as a board-gated
+  migration that reads `board_name` at runtime: write the drop-in first, then
+  modprobe, then re-check. A loaded module with no PWM cannot be fixed by a
+  retry, so warn instead of failing.
+- On the B650M Pro RS the NCT6799D appears as `hwmon* nct6799`; `pwm2`/`fan2`
+  is the CPU fan (`pwm1` is the pump header) and the BIOS runs Smart Fan IV
+  (mode 5), so `auto` restores that saved mode.
+- Verify with `dhms fan status`; once a `pwmN_enable` exists the test suite's
+  `needs pwm-fan` runs the motherboard tests on real hardware instead of
+  skipping them.

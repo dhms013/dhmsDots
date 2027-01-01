@@ -7,7 +7,7 @@ PopupWindow {
   id: root
 
   required property Item anchorItem
-  required property QtObject bar
+  required property BarSurface bar
   property var owner: null
   property int margin: Style.gapsOut
   property int padding: Style.spacing.popupPadding
@@ -62,7 +62,9 @@ PopupWindow {
     else root.open = false
   }
 
+  // qmllint disable property-override
   default property alias contentItem: contentHolder.children
+  // qmllint enable property-override
 
   visible: open || card.opacity > 0
   color: "transparent"
@@ -85,6 +87,9 @@ PopupWindow {
     onCleared: root.close()
   }
 
+  // Quickshell's anchor group is not a plain object; qmllint misreads the id
+  // inside it as an out-of-object declaration. See .qmllint.ini.
+  // qmllint disable syntax
   anchor {
     id: popupAnchor
     window: anchorItem ? anchorItem.QsWindow.window : null
@@ -117,8 +122,8 @@ PopupWindow {
       if (!window) return
 
       if (root.centerOnBar) {
-        var cx = 0;
-        var cy = 0;
+        let cx = 0;
+        let cy = 0;
         if (root.bar.position === "top" || root.bar.position === "bottom") {
           cx = window.width / 2 - popupWidth / 2
           cy = root.bar.position === "bottom" ? -popupHeight - root.margin : window.height + root.margin
@@ -146,6 +151,7 @@ PopupWindow {
       popupAnchor.rect.y = Math.round(point.y)
     }
   }
+  // qmllint enable syntax
 
   BorderSurface {
     id: card

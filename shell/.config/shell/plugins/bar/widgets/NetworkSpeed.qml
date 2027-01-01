@@ -32,8 +32,8 @@ BarWidget {
   function parseKeyValue(raw) {
     var next = {}
     var lines = String(raw || "").split("\n")
-    for (var i = 0; i < lines.length; i++) {
-      var idx = lines[i].indexOf("\t")
+    for (let i = 0; i < lines.length; i++) {
+      let idx = lines[i].indexOf("\t")
       if (idx === -1) continue
       next[lines[i].substring(0, idx)] = lines[i].substring(idx + 1).trim()
     }

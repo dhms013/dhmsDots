@@ -42,6 +42,7 @@ imv
 inotify-tools
 jq
 lazygit
+libva-utils
 lua
 luarocks
 man-db

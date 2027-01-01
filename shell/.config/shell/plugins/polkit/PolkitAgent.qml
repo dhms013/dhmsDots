@@ -139,8 +139,8 @@ Item {
     interval: 300
     repeat: false
     onTriggered: {
-      closing = false
-      resetSnapshot()
+      root.closing = false
+      root.resetSnapshot()
     }
   }
 
